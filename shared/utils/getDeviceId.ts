@@ -1,6 +1,5 @@
 /**
  * Get or generate a stable device ID for the app.
- * Used for WebSocket connections and sync operations.
  */
 
 // Cache the device ID to avoid regenerating on each call

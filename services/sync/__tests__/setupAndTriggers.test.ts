@@ -125,12 +125,8 @@ test('reset marker storage failure keeps editing locked and allows setup retry',
   expect(app.getTransferState().setupReady).toBe(true);
 });
 
-test('reconnect hooks, notifications and API URL save have no transfer call sites', () => {
-  for (const path of [
-    'hooks/RealTimeSync/useRealTimeSync.ts',
-    'services/websocket/WebSocketManager.ts',
-    'features/sync/components/ApiUrlConfiguration.tsx',
-  ]) {
+test('app layout and API URL save have no manual transfer call sites', () => {
+  for (const path of ['app/_layout.tsx', 'features/sync/components/ApiUrlConfiguration.tsx']) {
     const source = readFileSync(join(__dirname, '../../..', path), 'utf8');
     expect(source).not.toMatch(
       /processQueue|performFullSync|performIncrementalSync|reconnectAndSync|pullPinUpdate|pullFormUpdate/

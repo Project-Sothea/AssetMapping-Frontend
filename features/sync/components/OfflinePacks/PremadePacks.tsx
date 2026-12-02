@@ -40,6 +40,35 @@ const presets: { id: string; title: string; options: CreateOfflinePackProps }[] 
       ],
     },
   },
+  // Ta Pon commune, Sangkae district. Village locations from Cambodia's 2023 gazetteer.
+  {
+    id: 'svay-sor',
+    title: 'Svay Sor',
+    options: {
+      name: 'Svay Sor Pack',
+      styleURL: MapboxGL.StyleURL.Street,
+      minZoom: 16,
+      maxZoom: 22,
+      bounds: [
+        [103.341, 13.166],
+        [103.311, 13.132],
+      ],
+    },
+  },
+  {
+    id: 'boeung-tim',
+    title: 'Boeung Tim',
+    options: {
+      name: 'Boeung Tim Pack',
+      styleURL: MapboxGL.StyleURL.Street,
+      minZoom: 16,
+      maxZoom: 22,
+      bounds: [
+        [103.371, 13.174],
+        [103.342, 13.144],
+      ],
+    },
+  },
 ];
 
 const PremadePacks: React.FC<Props> = ({ onPress, progress = 0 }) => {

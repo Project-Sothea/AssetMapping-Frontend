@@ -37,7 +37,6 @@ jest.mock('~/shared/contexts/PopupContext', () => ({
 jest.mock('~/hooks/RealTimeSync/useInitialSync', () => ({
   useInitialSync: jest.fn(() => ({ isLoading: false })),
 }));
-jest.mock('~/hooks/RealTimeSync/useRealTimeSync', () => ({ useRealTimeSync: jest.fn() }));
 jest.mock('~/hooks/RealTimeSync/useTransferState', () => ({
   useTransferState: () => ({ setupReady: true, kind: null }),
 }));

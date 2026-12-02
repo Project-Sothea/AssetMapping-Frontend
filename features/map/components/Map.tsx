@@ -21,7 +21,6 @@ import { useFetchLocalPins } from '~/features/pins/hooks/useFetchPins';
 import { convertPinsToPointCollection } from '~/features/pins/utils/convertPinsToCollection';
 import { useTransferState } from '~/hooks/RealTimeSync/useTransferState';
 import MapboxGL from '~/services/mapbox';
-import { ReconnectButton } from '~/shared/components/ReconnectButton';
 import { isValidCoordinates, type Coordinates } from '~/shared/utils/coordinates';
 
 import { PinModal } from '../../pins/components/PinModal';
@@ -37,6 +36,10 @@ const OFFLINE_STYLE_URL = MapboxGL.StyleURL.Street;
 type MapProps = {
   initialCoords?: Coordinates;
 };
+
+// RNMapbox passes this payload at runtime even though its callback type has no arguments.
+type MapLoadError = { error?: string; tileId?: string };
+type MapIssue = 'unavailable' | 'limited';
 
 const DEFAULT_COORDS = { lat: 12.794459, lng: 103.308443 };
 const DEFAULT_ZOOM = 10;
@@ -56,9 +59,11 @@ type PinModalState =
 export default function Map({ initialCoords }: MapProps = {}) {
   const pins = useFetchLocalPins();
   const [mapKey, setMapKey] = useState(0);
+  const mapGeneration = useRef(0);
+  const styleLoaded = useRef(false);
   const cameraRef = useRef<Camera>(null);
   const [styleUrl, setStyleUrl] = useState<string>(DEFAULT_STYLE_URL);
-  const [mapLoadFailed, setMapLoadFailed] = useState(false);
+  const [mapIssue, setMapIssue] = useState<MapIssue | null>(null);
 
   const [pinModalState, setPinModalState] = useState<PinModalState>(null);
   const [searchInput, setSearchInput] = useState('');
@@ -137,27 +142,64 @@ export default function Map({ initialCoords }: MapProps = {}) {
     };
   }, []);
 
+  const refreshMap = useCallback(() => {
+    mapGeneration.current += 1;
+    styleLoaded.current = false;
+    setMapIssue(null);
+    setMapKey(mapGeneration.current);
+  }, []);
+
   // Recreate the native map surface after the app resumes from the background.
   useEffect(() => {
     let previousState = AppState.currentState;
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active' && previousState !== 'active' && screenIsFocused) {
-        setMapKey((key) => key + 1);
+        refreshMap();
       }
       previousState = nextState;
     });
 
     return () => subscription.remove();
-  }, [screenIsFocused]);
+  }, [refreshMap, screenIsFocused]);
 
-  const refreshMap = () => {
-    setMapLoadFailed(false);
-    setMapKey((k) => k + 1); // force remount
+  const selectStyle = (url: string) => {
+    setStyleUrl(url);
+    refreshMap();
   };
 
-  const toggleStyle = () => {
-    setStyleUrl((prev) => (prev === DEFAULT_STYLE_URL ? OFFLINE_STYLE_URL : DEFAULT_STYLE_URL));
-    setMapLoadFailed(false);
+  const handleMapLoadingError = (event?: MapLoadError) => {
+    if (mapKey !== mapGeneration.current) return;
+
+    const message = event?.error ?? '';
+    const styleError = /(?:failed to (?:load|parse) (?:the )?style|invalid uri)/i.test(message);
+    const connectionError =
+      /connectivity is disabled|offline|not connected to (?:the )?internet|network (?:is )?unreachable|network connection was lost/i.test(
+        message
+      );
+
+    if (styleUrl === DEFAULT_STYLE_URL && styleError && connectionError) {
+      selectStyle(OFFLINE_STYLE_URL);
+      return;
+    }
+
+    const resourceError =
+      !!event?.tileId || /failed to load (?:tile|icon set|sprite|glyph)/i.test(message);
+    if (resourceError || (!styleError && styleLoaded.current)) {
+      setMapIssue((issue) => issue ?? 'limited');
+      return;
+    }
+    setMapIssue('unavailable');
+  };
+
+  const handleStyleLoaded = () => {
+    if (mapKey !== mapGeneration.current) return;
+    styleLoaded.current = true;
+    setMapIssue((issue) => (issue === 'unavailable' ? 'limited' : issue));
+    moveToTarget();
+  };
+
+  const handleMapLoaded = () => {
+    if (mapKey === mapGeneration.current && styleLoaded.current) setMapIssue(null);
   };
 
   const handleDropPin = async (feature: Feature) => {
@@ -175,7 +217,7 @@ export default function Map({ initialCoords }: MapProps = {}) {
     try {
       const loc = await MapboxGL.locationManager.getLastKnownLocation();
       const coords = loc?.coords;
-      if (!coords) {
+      if (!coords || !canDisplayOnMap({ lat: coords.latitude, lng: coords.longitude })) {
         Alert.alert(
           'Location not ready',
           'We are still getting your location. Please try again in a few seconds.'
@@ -208,33 +250,20 @@ export default function Map({ initialCoords }: MapProps = {}) {
 
   return (
     <View style={{ flex: 1 }}>
-      <CoordinateSearchBar
-        input={searchInput}
-        onChange={changeSearchInput}
-        onSearch={searchCoordinates}
-        error={searchError}
-        result={searchResult}
-        canPreviewOnMap={!!showSearchMarker}
-        busy={busy}
-        onAddPin={() => {
-          if (searchResult && !busy) {
-            setPinModalState({ mode: 'create', coords: searchResult, fromSearch: true });
-          }
-        }}
-      />
       <View style={{ flex: 1 }}>
         <MapView
           key={mapKey}
           style={{ flex: 1 }}
           styleURL={styleUrl}
           compassEnabled
+          compassPosition={{ bottom: 152, right: 16 }}
           scaleBarEnabled
-          onMapLoadingError={() => {
-            console.warn('Map loading failed', { styleUrl, maxZoom: MAX_ZOOM });
-            setMapLoadFailed(true);
-          }}
-          onDidFinishRenderingMapFully={() => setMapLoadFailed(false)}
-          onDidFinishLoadingStyle={moveToTarget}
+          scaleBarPosition={{ bottom: 38, left: 12 }}
+          onMapLoadingError={handleMapLoadingError}
+          onDidFinishLoadingMap={handleMapLoaded}
+          onDidFinishRenderingMapFully={handleMapLoaded}
+          onDidFinishRenderingFrameFully={mapIssue === 'limited' ? handleMapLoaded : undefined}
+          onDidFinishLoadingStyle={handleStyleLoaded}
           onLongPress={handleDropPin}>
           <Camera
             ref={cameraRef}
@@ -321,28 +350,47 @@ export default function Map({ initialCoords }: MapProps = {}) {
             </ShapeSource>
           )}
         </MapView>
-        {mapLoadFailed && (
-          <View style={styles.mapError} accessibilityLiveRegion="polite">
-            <Text>Map could not load</Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Reload map"
-              onPress={refreshMap}>
-              <MaterialIcons name="refresh" color="black" size={24} />
-            </TouchableOpacity>
-            {styleUrl !== OFFLINE_STYLE_URL && (
+        <View pointerEvents="box-none" style={styles.topControls}>
+          <CoordinateSearchBar
+            input={searchInput}
+            onChange={changeSearchInput}
+            onSearch={searchCoordinates}
+            error={searchError}
+            result={searchResult}
+            canPreviewOnMap={!!showSearchMarker}
+            busy={busy}
+            onAddPin={() => {
+              if (searchResult && !busy) {
+                setPinModalState({ mode: 'create', coords: searchResult, fromSearch: true });
+              }
+            }}
+          />
+          {mapIssue && (
+            <View style={styles.mapNotice}>
+              <Text style={styles.mapNoticeText} accessibilityLiveRegion="polite">
+                {mapIssue === 'unavailable'
+                  ? 'Map unavailable'
+                  : 'Some map details are unavailable'}
+              </Text>
+              {styleUrl !== OFFLINE_STYLE_URL && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Use downloaded street map"
+                  onPress={() => selectStyle(OFFLINE_STYLE_URL)}
+                  style={styles.noticeButton}>
+                  <Text style={styles.noticeAction}>Use Streets</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel="Use downloaded street map"
-                onPress={() => {
-                  setStyleUrl(OFFLINE_STYLE_URL);
-                  refreshMap();
-                }}>
-                <MaterialIcons name="map" color="black" size={24} />
+                accessibilityLabel="Reload map"
+                onPress={refreshMap}
+                style={styles.noticeButton}>
+                <MaterialIcons name="refresh" color="#235d73" size={24} />
               </TouchableOpacity>
-            )}
-          </View>
-        )}
+            </View>
+          )}
+        </View>
         {pinModalState?.mode === 'view' && screenIsFocused && (
           <PinModal mode="view" visible pin={pinModalState.pin} onClose={handleCloseModal} />
         )}
@@ -355,24 +403,21 @@ export default function Map({ initialCoords }: MapProps = {}) {
             onClose={handleCloseModal}
           />
         )}
-        <View style={styles.controlsLeft}>
-          <TouchableOpacity style={styles.controlButton} onPress={refreshMap}>
-            <MaterialIcons name="refresh" color="black" size={24} />
-          </TouchableOpacity>
-          <View style={styles.controlButton}>
-            <ReconnectButton />
-          </View>
-        </View>
-
         <View style={styles.controlsRight}>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Switch map style"
             style={styles.controlButton}
-            onPress={toggleStyle}>
+            onPress={() =>
+              selectStyle(styleUrl === DEFAULT_STYLE_URL ? OFFLINE_STYLE_URL : DEFAULT_STYLE_URL)
+            }>
             <MaterialIcons name="layers" color="black" size={24} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.controlButton} onPress={handleCenterOnUser}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Center on my location"
+            style={styles.controlButton}
+            onPress={handleCenterOnUser}>
             <MaterialIcons name="my-location" color="black" size={24} />
           </TouchableOpacity>
         </View>
@@ -382,27 +427,40 @@ export default function Map({ initialCoords }: MapProps = {}) {
 }
 
 const styles = StyleSheet.create({
-  mapError: {
+  topControls: {
     position: 'absolute',
     top: 12,
     left: 12,
     right: 12,
+    gap: 8,
+  },
+  mapNotice: {
     backgroundColor: '#fff',
-    padding: 12,
+    borderRadius: 12,
+    paddingLeft: 12,
+    paddingRight: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    flexWrap: 'wrap',
+    gap: 4,
   },
-  controlsLeft: {
-    position: 'absolute',
-    bottom: 12,
-    left: 12,
-    gap: 10,
+  mapNoticeText: {
+    color: '#304854',
+    flex: 1,
+    minWidth: 120,
+    paddingVertical: 8,
   },
+  noticeButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: 4,
+  },
+  noticeAction: { color: '#235d73', fontWeight: '700' },
   controlsRight: {
     position: 'absolute',
-    bottom: 12,
+    bottom: 38,
     right: 12,
     gap: 10,
   },

@@ -7,20 +7,15 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useInitialSync } from '~/hooks/RealTimeSync/useInitialSync';
-import { useRealTimeSync } from '~/hooks/RealTimeSync/useRealTimeSync';
 import { useTransferState } from '~/hooks/RealTimeSync/useTransferState';
 import QueryProvider from '~/providers/QueryProvider';
 import { DatabaseGate } from '~/shared/components/DatabaseGate';
 import { PopupProvider } from '~/shared/contexts/PopupContext';
-import { getDeviceId } from '~/shared/utils/getDeviceId';
 
 // Complete the legacy setup check before exposing local records for editing.
 function SyncInitializer({ children }: { children: ReactNode }) {
-  const deviceId = getDeviceId();
   const { error, isLoading, retry } = useInitialSync();
   const { setupReady, kind } = useTransferState();
-
-  useRealTimeSync(deviceId);
 
   if (!setupReady || (isLoading && kind === 'setup')) {
     return (

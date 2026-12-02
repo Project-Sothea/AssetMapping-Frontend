@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TextInput, TouchableOpacity } from 'react-native';
+import { Alert, Text, TextInput, TouchableOpacity } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { PinModal } from '../../pins/components/PinModal';
@@ -7,6 +7,7 @@ import { PinModal } from '../../pins/components/PinModal';
 import Map from './Map';
 
 const mockSetCamera = jest.fn();
+const mockGetLastKnownLocation = jest.fn();
 
 jest.mock('react-native-get-random-values', () => ({}));
 jest.mock('@expo/vector-icons', () => ({ MaterialIcons: 'Icon' }));
@@ -35,19 +36,19 @@ jest.mock('~/services/mapbox', () => ({
   __esModule: true,
   default: {
     StyleURL: { Street: 'streets', SatelliteStreet: 'satellite', Outdoors: 'outdoors' },
-    locationManager: { stop: jest.fn() },
+    locationManager: { stop: jest.fn(), getLastKnownLocation: () => mockGetLastKnownLocation() },
   },
 }));
 jest.mock('~/features/pins/hooks/useFetchPins', () => ({ useFetchLocalPins: () => [] }));
 jest.mock('~/hooks/RealTimeSync/useTransferState', () => ({
   useTransferState: () => ({ busy: false, setupReady: true }),
 }));
-jest.mock('~/shared/components/ReconnectButton', () => ({ ReconnectButton: () => null }));
 jest.mock('../../pins/components/PinModal', () => ({ PinModal: jest.fn(() => null) }));
 
 let renderer: ReactTestRenderer;
 beforeEach(async () => {
   mockSetCamera.mockClear();
+  mockGetLastKnownLocation.mockReset();
   jest.mocked(PinModal).mockClear();
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   await act(async () => {
@@ -59,18 +60,20 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 const mapView = () => renderer.root.findByType('MapView' as any);
+const showsNotice = (message: string) =>
+  renderer.root.findAllByType(Text).some((node) => node.props.children === message);
 
 test('opens Satellite Streets and limits extreme zoom', () => {
   expect(mapView().props.styleURL).toBe('satellite');
   expect(renderer.root.findByType('Camera' as any).props.maxZoomLevel).toBe(20);
+  expect(renderer.root.findAllByProps({ accessibilityLabel: 'Refresh map' })).toHaveLength(0);
+  expect(renderer.root.findAllByProps({ accessibilityLabel: 'Reload map' })).toHaveLength(0);
 });
 
 test('a map loading failure exposes recovery without removing the map or controls', async () => {
   expect(typeof mapView().props.onMapLoadingError).toBe('function');
   await act(async () => mapView().props.onMapLoadingError());
-  expect(
-    renderer.root.findAllByType(Text).some((node) => node.props.children === 'Map could not load')
-  ).toBe(true);
+  expect(showsNotice('Map unavailable')).toBe(true);
   expect(mapView()).toBeTruthy();
   const before = renderer.root.findByType('Camera' as any);
   await act(async () => {
@@ -97,12 +100,70 @@ test('layer control switches to Streets and back to Satellite Streets', async ()
   expect(mapView().props.styleURL).toBe('satellite');
 });
 
+test('an iOS location update without coordinates keeps the map open', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockGetLastKnownLocation.mockResolvedValue({ coords: { heading: 90 } });
+  mockSetCamera.mockClear();
+  await act(async () =>
+    renderer.root.findByProps({ accessibilityLabel: 'Center on my location' }).props.onPress()
+  );
+  expect(alert).toHaveBeenCalledWith('Location not ready', expect.any(String));
+  expect(mockSetCamera).not.toHaveBeenCalled();
+});
+
 test('satellite failures can fall back to the downloaded Streets style', async () => {
   await act(async () => mapView().props.onMapLoadingError());
   await act(async () => {
     renderer.root.findByProps({ accessibilityLabel: 'Use downloaded street map' }).props.onPress();
   });
   expect(mapView().props.styleURL).toBe('streets');
+});
+
+const offlineStyleError = {
+  error:
+    "Failed to load style 'mapbox://styles/mapbox/satellite-streets-v11': Online connectivity is disabled.",
+};
+
+test('an offline Satellite style failure switches once to Streets and ignores the old map events', async () => {
+  await search('12.83, 103.39');
+  const oldMap = mapView().props;
+  await act(async () => oldMap.onMapLoadingError(offlineStyleError));
+  expect(mapView().props.styleURL).toBe('streets');
+  expect(addButton()).toBeTruthy();
+
+  await act(async () => oldMap.onMapLoadingError(offlineStyleError));
+  expect(showsNotice('Map unavailable')).toBe(false);
+  await act(async () =>
+    mapView().props.onMapLoadingError({
+      error:
+        "Failed to load style 'mapbox://styles/mapbox/streets-v11': Online connectivity is disabled.",
+    })
+  );
+  expect(mapView().props.styleURL).toBe('streets');
+  expect(showsNotice('Map unavailable')).toBe(true);
+  expect(addButton()).toBeTruthy();
+});
+
+test.each([
+  { error: 'Failed to load tile: Online connectivity is disabled.', tileId: 'x:1 y:2 z:18' },
+  { error: 'Failed to load tile: Online connectivity is disabled.' },
+  { error: 'Failed to load icon set: Online connectivity is disabled.' },
+])('resource errors show limited coverage while preserving the active style', async (event) => {
+  await act(async () => mapView().props.onMapLoadingError(event));
+  expect(mapView().props.styleURL).toBe('satellite');
+  expect(showsNotice('Some map details are unavailable')).toBe(true);
+  expect(showsNotice('Map unavailable')).toBe(false);
+
+  await act(async () => mapView().props.onDidFinishLoadingStyle());
+  await act(async () => mapView().props.onDidFinishLoadingMap());
+  expect(showsNotice('Some map details are unavailable')).toBe(false);
+});
+
+test('an unexpected error after the style is loaded does not mark the entire map unavailable', async () => {
+  await act(async () => mapView().props.onDidFinishLoadingStyle());
+  await act(async () => mapView().props.onMapLoadingError());
+  expect(showsNotice('Some map details are unavailable')).toBe(true);
+  expect(showsNotice('Map unavailable')).toBe(false);
 });
 
 const searchInput = () => renderer.root.findByType(TextInput);

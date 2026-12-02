@@ -2,7 +2,6 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Tabs } from 'expo-router';
 import React from 'react';
 
-import { ReconnectButton } from '~/shared/components/ReconnectButton';
 import { SyncStatusBar } from '~/shared/components/SyncStatusBar';
 
 function TabBarIcon(props: {
@@ -25,8 +24,6 @@ export default function Layout() {
           headerShown: true,
           headerTitle: SyncStatusBar,
           headerTitleAlign: 'center',
-          headerRight: ReconnectButton,
-          headerRightContainerStyle: { paddingRight: 15 },
           tabBarIcon: ({ color }) => <TabBarIcon name="map-pin" color={color} />,
         }}
       />

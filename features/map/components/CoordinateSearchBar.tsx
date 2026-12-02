@@ -34,7 +34,7 @@ export function CoordinateSearchBar({
         <TextInput
           accessibilityLabel="Search coordinates"
           accessibilityHint="Enter latitude then longitude, or paste degrees, minutes and seconds"
-          placeholder="Search coordinates · 12.83, 103.39"
+          placeholder="Search coordinates"
           placeholderTextColor="#526572"
           value={input}
           onChangeText={onChange}
@@ -95,33 +95,39 @@ export function CoordinateSearchBar({
 }
 
 const styles = StyleSheet.create({
-  header: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomColor: '#cbd5e1',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 8,
-  },
+  header: { gap: 8 },
   field: {
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    borderColor: '#8da1ad',
+    backgroundColor: '#fff',
+    borderColor: '#cbd5e1',
     borderWidth: 1,
-    borderRadius: 12,
-    paddingRight: 2,
+    borderRadius: 16,
+    paddingRight: 3,
+    elevation: 3,
+    shadowColor: '#152f3c',
+    shadowOpacity: 0.16,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
   },
   input: { flex: 1, minHeight: 46, paddingHorizontal: 12, color: '#152f3c', fontSize: 16 },
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  searchButton: { backgroundColor: '#235d73', borderRadius: 9 },
-  error: { color: '#9f1239', paddingHorizontal: 4 },
+  searchButton: { backgroundColor: '#235d73', borderRadius: 12 },
+  error: {
+    color: '#9f1239',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 12,
+  },
   result: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
-    paddingHorizontal: 4,
+    padding: 8,
   },
   resultLabel: { flexGrow: 1, flexShrink: 1 },
   coordinates: { color: '#152f3c', fontWeight: '700', fontSize: 16 },

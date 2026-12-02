@@ -5,10 +5,8 @@ import { useTransferState } from '~/hooks/RealTimeSync/useTransferState';
 import { resetApiBaseUrlCache } from '~/services/api/client';
 import { getApiUrl, setApiUrl } from '~/services/apiUrl';
 import { runTransfer } from '~/services/sync/transferCoordinator';
-import { webSocketManager } from '~/services/websocket/WebSocketManager';
 import { Button } from '~/shared/components/ui/Button';
 import Spacer from '~/shared/components/ui/Spacer';
-import { getDeviceId } from '~/shared/utils/getDeviceId';
 
 import { DeviceIdDisplay } from './DeviceIdDisplay';
 
@@ -52,7 +50,6 @@ export function ApiUrlConfiguration() {
         await setApiUrl(normalizedUrl);
         resetApiBaseUrlCache();
         setApiUrlState(normalizedUrl);
-        await webSocketManager.connect(getDeviceId(), true);
       });
       Alert.alert('Saved', 'API URL updated. No data was uploaded or downloaded.');
     } catch (error) {
@@ -67,7 +64,7 @@ export function ApiUrlConfiguration() {
     <View style={styles.card}>
       {/* Device ID Display */}
 
-      <Text style={styles.sectionHeader}>Connect To The Network:</Text>
+      <Text style={styles.sectionHeader}>Server settings</Text>
       <DeviceIdDisplay />
       <Spacer />
       <TextInput
