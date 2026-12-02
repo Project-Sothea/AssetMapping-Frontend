@@ -7,6 +7,7 @@ import { useCreatePin } from '~/features/pins/hooks/useCreatePin';
 import { useDeletePin } from '~/features/pins/hooks/useDeletePin';
 import { useUpdatePin } from '~/features/pins/hooks/useUpdatePin';
 import { useTransferState } from '~/hooks/RealTimeSync/useTransferState';
+import { isValidCoordinates } from '~/shared/utils/coordinates';
 
 import type { PinValues } from '../types';
 
@@ -17,6 +18,7 @@ type PinEditorProps =
       mode: 'create';
       coords: { lat: number; lng: number };
       onClose: () => void;
+      onCreated?: () => void;
     }
   | {
       mode: 'edit';
@@ -27,29 +29,35 @@ type PinEditorProps =
 
 export function PinEditor(props: PinEditorProps) {
   const { busy } = useTransferState();
-  const { createPinAsync } = useCreatePin();
+  const { createPinAsync, loading: creating } = useCreatePin();
   const { updatePinAsync } = useUpdatePin();
   const { deletePinAsync } = useDeletePin();
   const submitRef = useRef<(() => void) | null>(null);
+  const creatingRef = useRef(false);
   const isCreate = props.mode === 'create';
 
   const handleCreateSubmit = async (values: PinValues) => {
-    if (!values.lat || !values.lng) {
-      Alert.alert('Error creating pin');
+    if (creatingRef.current) return;
+    if (!isValidCoordinates(values)) {
+      Alert.alert('Invalid coordinates', 'Choose valid coordinates before saving the pin.');
       return;
     }
+    creatingRef.current = true;
     try {
       await createPinAsync(values);
+      if (props.mode === 'create') props.onCreated?.();
       Alert.alert('Saved on this device');
       props.onClose();
     } catch (error) {
       Alert.alert('Failed to create pin', error instanceof Error ? error.message : 'Unknown error');
+    } finally {
+      creatingRef.current = false;
     }
   };
 
   const handleUpdateSubmit = async (values: PinValues) => {
-    if (!values.lat || !values.lng) {
-      Alert.alert('Error updating pin');
+    if (!isValidCoordinates(values)) {
+      Alert.alert('Invalid coordinates', 'Choose valid coordinates before saving the pin.');
       return;
     }
     try {
@@ -97,7 +105,9 @@ export function PinEditor(props: PinEditorProps) {
       />
       <View style={styles.toolbar}>
         <TouchableOpacity
-          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel="Save pin"
+          disabled={busy || creating}
           onPress={() => submitRef.current?.()}
           style={[styles.iconBtn, styles.primary]}>
           <MaterialIcons name="save" size={22} color="#fff" />

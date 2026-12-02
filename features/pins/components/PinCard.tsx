@@ -8,6 +8,7 @@ import { useFetchForms } from '~/features/forms/hooks/useFetchForms';
 import { usePinQueueStatus } from '~/hooks/RealTimeSync/usePinQueueStatus';
 import { FallbackImageList } from '~/shared/components/FallbackImageList';
 import { SwipeableCard } from '~/shared/components/ui/SwipeableCard';
+import { isValidCoordinates } from '~/shared/utils/coordinates';
 
 type PinCardProps = {
   pin: Pin;
@@ -29,7 +30,7 @@ export const PinCard: React.FC<PinCardProps> = ({ pin, onNavigateToMap }) => {
   };
 
   const renderRightActions = () => {
-    if (!pin.lat || !pin.lng || !onNavigateToMap) return null;
+    if (!isValidCoordinates(pin) || !onNavigateToMap) return null;
 
     return (
       <TouchableOpacity

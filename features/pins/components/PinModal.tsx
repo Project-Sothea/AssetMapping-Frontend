@@ -13,6 +13,7 @@ type CreatePinModalProps = {
   visible: boolean;
   coords: { lat: number; lng: number };
   onClose: () => void;
+  onCreated?: () => void;
 };
 
 type ViewPinModalProps = {
@@ -48,7 +49,12 @@ export function PinModal(props: PinModalProps) {
       visible={props.visible}
       onClose={props.onClose}>
       {isCreate ? (
-        <PinEditor mode="create" coords={props.coords} onClose={props.onClose} />
+        <PinEditor
+          mode="create"
+          coords={props.coords}
+          onClose={props.onClose}
+          onCreated={props.onCreated}
+        />
       ) : isEditing ? (
         <PinEditor
           mode="edit"

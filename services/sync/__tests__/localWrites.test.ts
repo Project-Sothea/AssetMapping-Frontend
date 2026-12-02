@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { forms, pins, syncQueue } from '~/db/schema';
 import { updateForm, deleteForm } from '~/features/forms/services/FormService';
-import { deletePin, updatePin } from '~/features/pins/services/PinService';
+import { createPin as savePin, deletePin, updatePin } from '~/features/pins/services/PinService';
 import { db } from '~/services/drizzleDb';
 
 import { assertLocalWritesAllowed, finishSetup, runTransfer } from '../transferCoordinator';
@@ -13,6 +13,13 @@ jest.mock('~/services/drizzleDb', () => require('./testDb'));
 jest.mock('~/services/images/ImageManager', () => ({ deleteImagesByFilename: jest.fn() }));
 
 const pin = { id: 'pin-1', name: 'A1', lat: 1, lng: 2 };
+const pinDetails = {
+  address: '',
+  cityVillage: 'Srae Ou',
+  description: '',
+  type: 'normal',
+  images: [],
+};
 
 beforeAll(initializeTestDb);
 beforeEach(() => {
@@ -59,6 +66,30 @@ test('editing an unsent pin preserves its create operation', async () => {
   expect(db.select().from(syncQueue).all()).toEqual([
     expect.objectContaining({ operation: 'create', payload: expect.stringContaining('A2') }),
   ]);
+});
+
+test('saving searched coordinates keeps the exact pair in one local pin and one pending upload', async () => {
+  const coordinates = { lat: 0, lng: -103.123456789 };
+  await savePin({
+    id: 'search-pin',
+    name: 'Searched location',
+    ...pinDetails,
+    ...coordinates,
+  });
+  expect(db.select().from(pins).all()).toEqual([
+    expect.objectContaining({ id: 'search-pin', ...coordinates }),
+  ]);
+  const rows = db.select().from(syncQueue).all();
+  expect(rows).toEqual([
+    expect.objectContaining({ entityId: 'search-pin', status: 'pending', operation: 'create' }),
+  ]);
+  expect(JSON.parse(rows[0].payload)).toMatchObject(coordinates);
+});
+
+test('rejects coordinates outside the valid range without saving or queuing a pin', async () => {
+  await expect(savePin({ ...pin, ...pinDetails, lat: 91 })).rejects.toThrow(/coordinate/i);
+  expect(db.select().from(pins).all()).toHaveLength(0);
+  expect(db.select().from(syncQueue).all()).toHaveLength(0);
 });
 
 test('saving a form on an unsent pin retains parent create', async () => {

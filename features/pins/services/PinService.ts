@@ -18,6 +18,7 @@ import * as ImageManager from '~/services/images/ImageManager';
 import { enqueueInTransaction, outstanding } from '~/services/sync/queue/queueOperations';
 import { assertLocalWritesAllowed } from '~/services/sync/transferCoordinator';
 import { assertPinVillage } from '~/shared/constants/villages';
+import { isValidCoordinates } from '~/shared/utils/coordinates';
 
 import { PinUpdate, PinValues } from '../types';
 
@@ -27,6 +28,7 @@ import { PinUpdate, PinValues } from '../types';
 
 export async function createPin(pin: PinValues): Promise<Pin> {
   assertLocalWritesAllowed();
+  if (!isValidCoordinates(pin)) throw new Error('Choose valid coordinates before saving the pin.');
   assertPinVillage(pin.cityVillage);
   const newPin: Pin = {
     ...pin,

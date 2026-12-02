@@ -3,17 +3,19 @@ import { useCallback, useRef, useMemo } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Map from '~/features/map/components/Map';
+import { isValidCoordinates } from '~/shared/utils/coordinates';
 
 export default function MapScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
   const hasNavigatedRef = useRef(false);
 
-  const initialCoords = useMemo(
-    () =>
-      params.lat && params.lng ? { lat: Number(params.lat), lng: Number(params.lng) } : undefined,
-    [params.lat, params.lng]
-  );
+  const initialCoords = useMemo(() => {
+    if (typeof params.lat !== 'string' || typeof params.lng !== 'string') return;
+    if (!params.lat.trim() || !params.lng.trim()) return;
+    const coordinates = { lat: Number(params.lat), lng: Number(params.lng) };
+    return isValidCoordinates(coordinates) ? coordinates : undefined;
+  }, [params.lat, params.lng]);
 
   // Clear params when user navigates away from this tab
   useFocusEffect(
