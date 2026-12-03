@@ -1,12 +1,14 @@
-ALTER TABLE `forms` ADD `mostAffectingCondition` text;--> statement-breakpoint
+ALTER TABLE `forms` ADD `questionnaireVersion` text;--> statement-breakpoint
+ALTER TABLE `forms` ADD `mostImpactfulConditionDescription` text;--> statement-breakpoint
 ALTER TABLE `forms` ADD `conditionManagementDifficulty` text;--> statement-breakpoint
 ALTER TABLE `forms` ADD `lastMedicalCareExperience` text;--> statement-breakpoint
-ALTER TABLE `forms` ADD `healthMaintenanceActivities` text;--> statement-breakpoint
-ALTER TABLE `forms` ADD `healthierEatingChanges` text;--> statement-breakpoint
+ALTER TABLE `forms` ADD `healthyLivingPractices` text;--> statement-breakpoint
+ALTER TABLE `forms` ADD `healthierEatingChangesNeeded` text;--> statement-breakpoint
 ALTER TABLE `forms` ADD `unsafeWaterHealthProblems` text;--> statement-breakpoint
 ALTER TABLE `forms` ADD `otherUnsafeWaterHealthProblems` text;--> statement-breakpoint
 ALTER TABLE `forms` ADD `unsafeWaterOtherDifficulties` text;--> statement-breakpoint
-ALTER TABLE `forms` ADD `previousVisitLearnings` text;--> statement-breakpoint
-ALTER TABLE `forms` ADD `previousVisitApplications` text;--> statement-breakpoint
-ALTER TABLE `forms` ADD `previousVisitBarriers` text;--> statement-breakpoint
-ALTER TABLE `forms` ADD `healthSupportPreferences` text;
+ALTER TABLE `forms` ADD `previousVisitLearningRecall` text;--> statement-breakpoint
+ALTER TABLE `forms` ADD `previousVisitLearningApplication` text;--> statement-breakpoint
+ALTER TABLE `forms` ADD `previousVisitLearningBarriers` text;--> statement-breakpoint
+ALTER TABLE `forms` ADD `currentHealthConcern` text;--> statement-breakpoint
+ALTER TABLE `forms` ADD `futureHealthSupportRequested` text;

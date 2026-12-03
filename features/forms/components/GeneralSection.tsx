@@ -10,6 +10,9 @@ interface GeneralSectionProps {
   handleChange: (field: keyof FormValues) => (value: string) => void;
   errors: Partial<Record<keyof FormValues, string>>;
   touched: Partial<Record<keyof FormValues, boolean>>;
+  // Village and household code belong to the pin; the form only displays them.
+  pinVillage?: string | null;
+  householdCode?: string | null;
   disabled?: boolean;
 }
 
@@ -19,6 +22,8 @@ export default function GeneralSection({
   handleChange,
   errors,
   touched,
+  pinVillage,
+  householdCode,
   disabled = false,
 }: GeneralSectionProps) {
   return (
@@ -33,22 +38,34 @@ export default function GeneralSection({
       />
 
       <Text style={styles.question}>What is your gender?</Text>
+      <RadioGroup
+        name="gender"
+        options={[
+          { label: 'Male', value: 'Male' },
+          { label: 'Female', value: 'Female' },
+        ]}
+        values={values}
+        setFieldValue={setFieldValue}
+        disabled={disabled}
+      />
+
+      <Text style={styles.question}>How old are you this year?</Text>
       <TextInput
         style={styles.input}
-        onChangeText={handleChange('gender')}
-        value={values.gender ?? ''}
-        placeholder="Gender"
+        onChangeText={(value) => setFieldValue('age', value.trim() === '' ? null : Number(value))}
+        value={values.age === null || values.age === undefined ? '' : String(values.age)}
+        placeholder="Age"
+        keyboardType="number-pad"
         editable={!disabled}
       />
 
+      <Text style={styles.question}>Village (from the pin)</Text>
+      <Text style={styles.readOnly}>{pinVillage || 'Not set on the pin'}</Text>
+      <Text style={styles.note}>Edit the pin to change the village.</Text>
+
       <Text style={styles.question}>What is your household number?</Text>
-      <TextInput
-        style={styles.input}
-        onChangeText={handleChange('householdNumber')}
-        value={values.householdNumber ?? ''}
-        placeholder="Household number"
-        editable={!disabled}
-      />
+      <Text style={styles.readOnly}>{householdCode || values.householdNumber || 'Not set'}</Text>
+      <Text style={styles.note}>The pin&apos;s household code is saved with this form.</Text>
 
       <Text style={styles.question}>Date of data collection*</Text>
       <TextInput
@@ -89,6 +106,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginVertical: 6,
     color: '#333',
+  },
+  readOnly: {
+    fontSize: 16,
+    color: '#111',
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    backgroundColor: '#f4f4f5',
+    borderRadius: 4,
   },
   note: {
     fontSize: 14,

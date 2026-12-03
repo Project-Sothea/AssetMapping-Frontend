@@ -104,11 +104,11 @@ test('December migration adds the new answer columns without touching saved form
 
   const columns = sqlite.exec('PRAGMA table_info(forms)')[0].values.map((row: unknown[]) => row[1]);
   expect(columns).toEqual(
-    expect.arrayContaining(['mostAffectingCondition', 'unsafeWaterHealthProblems'])
+    expect.arrayContaining(['mostImpactfulConditionDescription', 'unsafeWaterHealthProblems'])
   );
   expect(
     sqlite.exec(
-      'SELECT conflictHealthcareAccess, pressingHealthNeed, mostAffectingCondition FROM forms'
+      'SELECT conflictHealthcareAccess, pressingHealthNeed, mostImpactfulConditionDescription FROM forms'
     )[0].values
   ).toEqual([['Kept', 'Clean water', null]]);
   sqlite.close();
@@ -120,7 +120,7 @@ test('new questions save, and display labels store the existing answer values', 
   await openSection('A: General Health');
   await tick(CheckboxGroup, 'longTermConditions', 'Eye / Visual Acuity');
   await act(async () => {
-    renderer.root.findByType(HealthSection).props.handleChange('mostAffectingCondition')(
+    renderer.root.findByType(HealthSection).props.handleChange('mostImpactfulConditionDescription')(
       'Back pain stops me working'
     );
   });
@@ -130,19 +130,44 @@ test('new questions save, and display labels store the existing answer values', 
 
   await openSection('E: Future Health Needs');
   await act(async () => {
-    renderer.root.findByType(FutureNeedsSection).props.handleChange('healthSupportPreferences')(
-      'More screenings'
-    );
+    const { handleChange } = renderer.root.findByType(FutureNeedsSection).props;
+    handleChange('currentHealthConcern')('Back pain');
+    handleChange('futureHealthSupportRequested')('More screenings');
   });
   await save();
 
   const saved = await getFormById(db.select().from(forms).all()[0].id);
   expect(saved).toMatchObject({
+    questionnaireVersion: 'dec-2026',
+    // The pin's household code, never the collection date.
+    householdNumber: 'Test pin',
     longTermConditions: ['Eye/Visual Acuity'],
-    mostAffectingCondition: 'Back pain stops me working',
+    mostImpactfulConditionDescription: 'Back pain stops me working',
     unsafeWaterHealthProblems: ['Diarrhoea'],
-    healthSupportPreferences: 'More screenings',
+    currentHealthConcern: 'Back pain',
+    futureHealthSupportRequested: 'More screenings',
   });
+  expect(saved!.pressingHealthNeed || null).toBeNull();
+});
+
+test('"No, don\'t have" and "I\'m not sure" cannot be combined with other answers', async () => {
+  await mount();
+  const selected = (name: string) =>
+    renderer.root.findAll((n) => n.type === CheckboxGroup && n.props.name === name)[0].props.values[
+      name
+    ];
+
+  await openSection('A: General Health');
+  await tick(CheckboxGroup, 'longTermConditions', 'Hypertension');
+  await tick(CheckboxGroup, 'longTermConditions', "No, don't have");
+  expect(selected('longTermConditions')).toEqual(['No, do not have']);
+  await tick(CheckboxGroup, 'longTermConditions', 'Diabetes Mellitus');
+  expect(selected('longTermConditions')).toEqual(['Diabetes Mellitus']);
+
+  await openSection('D: Water');
+  await tick(CheckboxGroup, 'unsafeWaterTypes', 'Rainwater');
+  await tick(CheckboxGroup, 'unsafeWaterTypes', "I'm not sure");
+  expect(selected('unsafeWaterTypes')).toEqual(["I'm not sure"]);
 });
 
 test('answering Yes to knowing where to find a doctor asks where', async () => {
@@ -169,8 +194,12 @@ test('editing an older form keeps answers to questions no longer asked', async (
   await mount((await getFormById(old.id))!);
   await save();
 
-  expect(await getFormById(old.id)).toMatchObject({
+  const saved = await getFormById(old.id);
+  expect(saved).toMatchObject({
     age: 40,
     conflictHealthcareAccess: 'Roads were closed',
   });
+  // Older forms are never relabelled as December forms.
+  expect(saved!.questionnaireVersion ?? null).toBeNull();
+  expect(saved!.householdNumber).not.toBe('Test pin');
 });

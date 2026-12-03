@@ -34,7 +34,7 @@ export default function HealthSection({
           'High Cholesterol',
           'Neurological (e.g., headache, dementia, epilepsy)',
           { label: 'Others/Specify', value: 'Others' },
-          { label: "No, don't have", value: 'No, do not have' },
+          { label: "No, don't have", value: 'No, do not have', exclusive: true },
         ]}
         values={values}
         setFieldValue={setFieldValue}
@@ -50,8 +50,8 @@ export default function HealthSection({
       <TextInput
         style={[styles.input, styles.multilineInput]}
         placeholder="Your answer"
-        value={values.mostAffectingCondition ?? ''}
-        onChangeText={handleChange('mostAffectingCondition')}
+        value={values.mostImpactfulConditionDescription ?? ''}
+        onChangeText={handleChange('mostImpactfulConditionDescription')}
         multiline
         editable={!disabled}
       />

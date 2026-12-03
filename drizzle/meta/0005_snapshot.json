@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c563996f-2cb5-4de0-a8bb-842e5278eafc",
+  "id": "d9212108-1a9a-4d85-99d5-25679e6e9726",
   "prevId": "bf3197d6-f1d8-4a3b-90bc-062ab1f163f3",
   "tables": {
     "form_village_archive": {
@@ -634,8 +634,15 @@
           "notNull": false,
           "autoincrement": false
         },
-        "mostAffectingCondition": {
-          "name": "mostAffectingCondition",
+        "questionnaireVersion": {
+          "name": "questionnaireVersion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "mostImpactfulConditionDescription": {
+          "name": "mostImpactfulConditionDescription",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -655,15 +662,15 @@
           "notNull": false,
           "autoincrement": false
         },
-        "healthMaintenanceActivities": {
-          "name": "healthMaintenanceActivities",
+        "healthyLivingPractices": {
+          "name": "healthyLivingPractices",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "healthierEatingChanges": {
-          "name": "healthierEatingChanges",
+        "healthierEatingChangesNeeded": {
+          "name": "healthierEatingChangesNeeded",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -690,29 +697,36 @@
           "notNull": false,
           "autoincrement": false
         },
-        "previousVisitLearnings": {
-          "name": "previousVisitLearnings",
+        "previousVisitLearningRecall": {
+          "name": "previousVisitLearningRecall",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "previousVisitApplications": {
-          "name": "previousVisitApplications",
+        "previousVisitLearningApplication": {
+          "name": "previousVisitLearningApplication",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "previousVisitBarriers": {
-          "name": "previousVisitBarriers",
+        "previousVisitLearningBarriers": {
+          "name": "previousVisitLearningBarriers",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "healthSupportPreferences": {
-          "name": "healthSupportPreferences",
+        "currentHealthConcern": {
+          "name": "currentHealthConcern",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "futureHealthSupportRequested": {
+          "name": "futureHealthSupportRequested",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -1,4 +1,4 @@
-import type { Form } from '@assetmapping/shared-types';
+import type { Form, Pin } from '@assetmapping/shared-types';
 import { MaterialIcons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useState } from 'react';
@@ -6,6 +6,7 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { ScrollView, Alert, View, TouchableOpacity, StyleSheet } from 'react-native';
 import { z } from 'zod';
 
+import { getPinById } from '~/features/pins/services/PinService';
 import { useTransferState } from '~/hooks/RealTimeSync/useTransferState';
 import Spacer from '~/shared/components/ui/Spacer';
 import { ErrorHandler } from '~/shared/utils/errorHandling';
@@ -37,6 +38,9 @@ type FormEditorProps = {
 
 type SectionOrder = 'general' | 'health' | 'acute' | 'chronic' | 'water' | 'future';
 
+// Set only on forms created with this questionnaire; older forms keep their own value.
+export const DECEMBER_2026_QUESTIONNAIRE = 'dec-2026';
+
 const formatCollectionDate = () =>
   new Date().toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -58,6 +62,19 @@ export function FormEditor({
   const [expandedSection, setExpandedSection] = useState<SectionOrder>('general');
 
   const isCreate = selectedForm === null;
+  const parentId = selectedForm ? selectedForm.pinId : pinId;
+  const [pin, setPin] = useState<Pin | null>(null);
+
+  // The parent pin cannot change while its form is open, so read it once for display.
+  useEffect(() => {
+    let active = true;
+    getPinById(parentId)
+      .then((found) => active && setPin(found))
+      .catch(() => active && setPin(null));
+    return () => {
+      active = false;
+    };
+  }, [parentId]);
 
   const defaults = useMemo((): FormValues => {
     if (!isCreate) {
@@ -72,6 +89,7 @@ export function FormEditor({
     }
     return {
       pinId,
+      questionnaireVersion: DECEMBER_2026_QUESTIONNAIRE,
       villageId: '',
       name: '',
       dataCollectionDate: formatCollectionDate(),
@@ -150,18 +168,19 @@ export function FormEditor({
       handwashingBeforeMeals: '',
       handwashingBeforeMealsReason: '',
       pressingHealthNeed: '',
-      mostAffectingCondition: '',
+      mostImpactfulConditionDescription: '',
       conditionManagementDifficulty: '',
       lastMedicalCareExperience: '',
-      healthMaintenanceActivities: '',
-      healthierEatingChanges: '',
+      healthyLivingPractices: '',
+      healthierEatingChangesNeeded: '',
       unsafeWaterHealthProblems: [],
       otherUnsafeWaterHealthProblems: '',
       unsafeWaterOtherDifficulties: '',
-      previousVisitLearnings: '',
-      previousVisitApplications: '',
-      previousVisitBarriers: '',
-      healthSupportPreferences: '',
+      previousVisitLearningRecall: '',
+      previousVisitLearningApplication: '',
+      previousVisitLearningBarriers: '',
+      currentHealthConcern: '',
+      futureHealthSupportRequested: '',
     };
   }, [isCreate, selectedForm, pinId]);
 
@@ -187,6 +206,7 @@ export function FormEditor({
   }, [selectedForm, onToggleEdit]);
 
   const values = watch();
+  const isDecemberForm = values.questionnaireVersion === DECEMBER_2026_QUESTIONNAIRE;
 
   const fieldErrors: Partial<Record<keyof FormValues, string>> = useMemo(() => {
     const next: Partial<Record<keyof FormValues, string>> = {};
@@ -227,11 +247,18 @@ export function FormEditor({
           'Please reopen the pin before saving this form. Your answers are still here.'
         );
       }
-      const dataCollectionDate =
-        vals.dataCollectionDate?.trim() ||
-        vals.householdNumber?.trim() ||
-        vals.villageId?.trim() ||
-        '';
+      const isDecember = vals.questionnaireVersion === DECEMBER_2026_QUESTIONNAIRE;
+      // December forms record the pin's household code and never mix it with the
+      // collection date; older forms keep their original fallbacks.
+      const dataCollectionDate = isDecember
+        ? vals.dataCollectionDate?.trim() || ''
+        : vals.dataCollectionDate?.trim() ||
+          vals.householdNumber?.trim() ||
+          vals.villageId?.trim() ||
+          '';
+      const householdNumber = isDecember
+        ? (await getPinById(parentPinId))?.name?.trim() || vals.householdNumber?.trim() || null
+        : vals.householdNumber?.trim() || dataCollectionDate;
       const submissionValues: FormValues = {
         ...vals,
         // Relationship IDs come from the open record, not editable form state.
@@ -239,7 +266,7 @@ export function FormEditor({
         name:
           vals.name?.trim() || (dataCollectionDate ? `Date collected ${dataCollectionDate}` : ''),
         dataCollectionDate,
-        householdNumber: vals.householdNumber?.trim() || dataCollectionDate,
+        householdNumber,
         villageId: vals.villageId?.trim() || dataCollectionDate,
       };
       if (selectedForm) {
@@ -282,6 +309,8 @@ export function FormEditor({
           handleChange={handleChange}
           errors={fieldErrors}
           touched={touched}
+          pinVillage={pin?.cityVillage}
+          householdCode={isDecemberForm ? pin?.name : undefined}
           disabled={!isEditing || busy}
         />
       </FormSection>

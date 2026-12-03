@@ -26,8 +26,8 @@ export default function ChronicKnowledgeSection({
       <TextInput
         style={[styles.input, styles.multilineInput]}
         placeholder="Your answer"
-        value={values.healthMaintenanceActivities ?? ''}
-        onChangeText={handleChange('healthMaintenanceActivities')}
+        value={values.healthyLivingPractices ?? ''}
+        onChangeText={handleChange('healthyLivingPractices')}
         multiline
         editable={!disabled}
       />
@@ -199,8 +199,8 @@ export default function ChronicKnowledgeSection({
       <TextInput
         style={[styles.input, styles.multilineInput]}
         placeholder="Your answer"
-        value={values.healthierEatingChanges ?? ''}
-        onChangeText={handleChange('healthierEatingChanges')}
+        value={values.healthierEatingChangesNeeded ?? ''}
+        onChangeText={handleChange('healthierEatingChangesNeeded')}
         multiline
         editable={!disabled}
       />

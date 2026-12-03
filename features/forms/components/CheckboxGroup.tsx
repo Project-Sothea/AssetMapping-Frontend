@@ -4,8 +4,9 @@ import { View, Text, TextInput, StyleSheet } from 'react-native';
 import { FormValues } from '../types';
 
 // The value is what gets stored; a separate label lets wording change without
-// splitting answers from earlier surveys.
-export type CheckboxOption = string | { label: string; value: string };
+// splitting answers from earlier surveys. An exclusive option (e.g. "No, don't
+// have") cannot be selected together with any other option.
+export type CheckboxOption = string | { label: string; value: string; exclusive?: boolean };
 
 interface CheckboxGroupProps {
   name: keyof FormValues;
@@ -32,6 +33,10 @@ export default function CheckboxGroup({
   onOtherChange,
   disabled = false,
 }: CheckboxGroupProps) {
+  const exclusiveValues = options.flatMap((opt) =>
+    typeof opt !== 'string' && opt.exclusive ? [opt.value] : []
+  );
+
   const handleCheckbox = (opt: string) => {
     if (disabled) return;
     const currentArray = (Array.isArray(values[name]) ? values[name] : []) as string[];
@@ -40,8 +45,10 @@ export default function CheckboxGroup({
         name,
         currentArray.filter((v) => v !== opt)
       );
+    } else if (exclusiveValues.includes(opt)) {
+      setFieldValue(name, [opt]);
     } else {
-      setFieldValue(name, [...currentArray, opt]);
+      setFieldValue(name, [...currentArray.filter((v) => !exclusiveValues.includes(v)), opt]);
     }
   };
 

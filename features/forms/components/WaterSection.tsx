@@ -56,7 +56,7 @@ export default function WaterSection({
             value: 'Water stored in an open container for a long time',
           },
           { label: 'Unclean water is safe', value: 'Unclean water is safe to drink' },
-          "I'm not sure",
+          { label: "I'm not sure", value: "I'm not sure", exclusive: true },
           'Others',
         ]}
         values={values}

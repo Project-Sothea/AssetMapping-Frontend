@@ -4,16 +4,16 @@ import { FormValues } from '../types';
 
 const QUESTIONS: { field: keyof FormValues; question: string }[] = [
   {
-    field: 'previousVisitLearnings',
+    field: 'previousVisitLearningRecall',
     question: 'What do you remember learning from our previous Project Sothea visits?',
   },
   {
-    field: 'previousVisitApplications',
+    field: 'previousVisitLearningApplication',
     question:
       'Have you applied anything you learned from our previous Project Sothea visits in your daily life? If yes, could you share an example?',
   },
   {
-    field: 'previousVisitBarriers',
+    field: 'previousVisitLearningBarriers',
     question:
       'What has made it difficult for you to practise what you learned from our previous visits, if anything?',
   },
@@ -22,11 +22,11 @@ const QUESTIONS: { field: keyof FormValues; question: string }[] = [
     question: 'What other areas are you interested in learning about?',
   },
   {
-    field: 'pressingHealthNeed',
+    field: 'currentHealthConcern',
     question: 'What is your most pressing health need or concern right now?',
   },
   {
-    field: 'healthSupportPreferences',
+    field: 'futureHealthSupportRequested',
     question: 'How would you like Project Sothea to best support your health in the future?',
   },
 ];
