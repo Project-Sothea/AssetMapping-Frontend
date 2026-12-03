@@ -1,0 +1,176 @@
+/** @jest-environment node */
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+import type { Form } from '@assetmapping/shared-types';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Checkbox } from 'expo-checkbox';
+import React from 'react';
+import { Alert, Text, TextInput, TouchableOpacity } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import initSqlJs from 'sql.js/dist/sql-asm.js';
+
+import { forms } from '~/db/schema';
+import CheckboxGroup from '~/features/forms/components/CheckboxGroup';
+import { FormEditor } from '~/features/forms/components/FormEditor';
+import FormSection from '~/features/forms/components/FormSection';
+import FutureNeedsSection from '~/features/forms/components/FutureNeedsSection';
+import HealthSection from '~/features/forms/components/HealthSection';
+import RadioGroup from '~/features/forms/components/RadioGroup';
+import { createForm as saveForm, getFormById } from '~/features/forms/services/FormService';
+import { db } from '~/services/drizzleDb';
+
+import { finishSetup } from '../transferCoordinator';
+
+import { createPin } from './fixtures';
+import { initializeTestDb, resetTestDb } from './testDb';
+
+jest.mock('~/services/drizzleDb', () => require('./testDb'));
+jest.mock('~/services/images/ImageManager', () => ({ deleteImagesByFilename: jest.fn() }));
+jest.mock('@expo/vector-icons', () => ({ MaterialIcons: 'Icon' }));
+jest.mock('~/hooks/RealTimeSync/useTransferState', () => ({
+  useTransferState: () => ({ busy: false }),
+}));
+
+const directory = join(__dirname, '../../../drizzle');
+
+let renderer: ReactTestRenderer;
+let client: QueryClient;
+beforeAll(initializeTestDb);
+beforeEach(async () => {
+  resetTestDb();
+  finishSetup();
+  await createPin({ id: 'parent', name: 'Test pin', lat: 1, lng: 2 });
+  client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: Infinity } } });
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+});
+afterEach(async () => {
+  if (renderer) await act(async () => renderer.unmount());
+  client.clear();
+  jest.restoreAllMocks();
+});
+
+async function mount(selectedForm: Form | null = null) {
+  await act(async () => {
+    renderer = create(
+      <QueryClientProvider client={client}>
+        <FormEditor pinId="parent" selectedForm={selectedForm} isEditing onClose={jest.fn()} />
+      </QueryClientProvider>
+    );
+  });
+}
+
+async function openSection(title: string) {
+  await act(async () => {
+    renderer.root
+      .findAll((node) => node.type === FormSection && node.props.title === title)[0]
+      .props.onPress();
+  });
+}
+
+async function tick(group: typeof CheckboxGroup | typeof RadioGroup, name: string, label: string) {
+  const node = renderer.root.findAll((n) => n.type === group && n.props.name === name)[0];
+  const labels = node.findAllByType(Text).map((text) => text.props.children);
+  await act(async () => {
+    node.findAllByType(Checkbox)[labels.indexOf(label)].props.onValueChange(true);
+  });
+}
+
+async function save() {
+  await act(async () => {
+    const button = renderer.root
+      .findAllByType(TouchableOpacity)
+      .find((node) => node.findAllByProps({ name: 'save' }).length > 0)!;
+    await button.props.onPress();
+  });
+}
+
+test('December migration adds the new answer columns without touching saved forms', async () => {
+  const SQL = await initSqlJs();
+  const sqlite = new SQL.Database();
+  const journal = JSON.parse(readFileSync(join(directory, 'meta/_journal.json'), 'utf8'));
+  const upgrade = journal.entries.find((entry: { tag: string }) =>
+    entry.tag.includes('december_2026_survey')
+  );
+  expect(upgrade).toBeDefined();
+  for (const entry of journal.entries.filter((entry: { idx: number }) => entry.idx < upgrade.idx)) {
+    sqlite.run(readFileSync(join(directory, `${entry.tag}.sql`), 'utf8'));
+  }
+  sqlite.run(`INSERT INTO pins (id, createdAt, lat, lng, name) VALUES ('p', 1, 12, 103, 'Old')`);
+  sqlite.run(
+    `INSERT INTO forms (id, createdAt, pinId, villageId, name, conflictHealthcareAccess, pressingHealthNeed) VALUES ('f', 1, 'p', 'A1', 'Patient', 'Kept', 'Clean water')`
+  );
+  sqlite.run(readFileSync(join(directory, `${upgrade.tag}.sql`), 'utf8'));
+
+  const columns = sqlite.exec('PRAGMA table_info(forms)')[0].values.map((row: unknown[]) => row[1]);
+  expect(columns).toEqual(
+    expect.arrayContaining(['mostAffectingCondition', 'unsafeWaterHealthProblems'])
+  );
+  expect(
+    sqlite.exec(
+      'SELECT conflictHealthcareAccess, pressingHealthNeed, mostAffectingCondition FROM forms'
+    )[0].values
+  ).toEqual([['Kept', 'Clean water', null]]);
+  sqlite.close();
+});
+
+test('new questions save, and display labels store the existing answer values', async () => {
+  await mount();
+
+  await openSection('A: General Health');
+  await tick(CheckboxGroup, 'longTermConditions', 'Eye / Visual Acuity');
+  await act(async () => {
+    renderer.root.findByType(HealthSection).props.handleChange('mostAffectingCondition')(
+      'Back pain stops me working'
+    );
+  });
+
+  await openSection('D: Water');
+  await tick(CheckboxGroup, 'unsafeWaterHealthProblems', 'Diarrhoea');
+
+  await openSection('E: Future Health Needs');
+  await act(async () => {
+    renderer.root.findByType(FutureNeedsSection).props.handleChange('healthSupportPreferences')(
+      'More screenings'
+    );
+  });
+  await save();
+
+  const saved = await getFormById(db.select().from(forms).all()[0].id);
+  expect(saved).toMatchObject({
+    longTermConditions: ['Eye/Visual Acuity'],
+    mostAffectingCondition: 'Back pain stops me working',
+    unsafeWaterHealthProblems: ['Diarrhoea'],
+    healthSupportPreferences: 'More screenings',
+  });
+});
+
+test('answering Yes to knowing where to find a doctor asks where', async () => {
+  await mount();
+  await openSection('A: General Health');
+  const whereBoxes = () =>
+    renderer.root.findAll(
+      (node) => node.type === TextInput && node.props.placeholder === 'Where? (Verbal response)'
+    );
+  expect(whereBoxes()).toHaveLength(0);
+
+  await tick(RadioGroup, 'knowWhereToFindDoctor', 'Yes');
+  expect(whereBoxes()).toHaveLength(1);
+});
+
+test('editing an older form keeps answers to questions no longer asked', async () => {
+  const old = await saveForm({
+    pinId: 'parent',
+    name: 'Earlier visit',
+    villageId: 'A1',
+    age: 40,
+    conflictHealthcareAccess: 'Roads were closed',
+  } as Parameters<typeof saveForm>[0]);
+  await mount((await getFormById(old.id))!);
+  await save();
+
+  expect(await getFormById(old.id)).toMatchObject({
+    age: 40,
+    conflictHealthcareAccess: 'Roads were closed',
+  });
+});

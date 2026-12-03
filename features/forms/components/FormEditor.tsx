@@ -15,8 +15,10 @@ import { useDeleteForm } from '../hooks/useDeleteForm';
 import { useUpdateForm } from '../hooks/useUpdateForm';
 import type { FormValues } from '../types';
 
-import EducationSection from './EducationSection';
+import AcuteKnowledgeSection from './AcuteKnowledgeSection';
+import ChronicKnowledgeSection from './ChronicKnowledgeSection';
 import FormSection from './FormSection';
+import FutureNeedsSection from './FutureNeedsSection';
 import GeneralSection from './GeneralSection';
 import HealthSection from './HealthSection';
 import WaterSection from './WaterSection';
@@ -33,7 +35,7 @@ type FormEditorProps = {
   onToggleEdit?: (next: boolean) => void;
 };
 
-type SectionOrder = 'general' | 'conflict' | 'health' | 'education' | 'water';
+type SectionOrder = 'general' | 'health' | 'acute' | 'chronic' | 'water' | 'future';
 
 const formatCollectionDate = () =>
   new Date().toLocaleDateString('en-GB', {
@@ -148,6 +150,18 @@ export function FormEditor({
       handwashingBeforeMeals: '',
       handwashingBeforeMealsReason: '',
       pressingHealthNeed: '',
+      mostAffectingCondition: '',
+      conditionManagementDifficulty: '',
+      lastMedicalCareExperience: '',
+      healthMaintenanceActivities: '',
+      healthierEatingChanges: '',
+      unsafeWaterHealthProblems: [],
+      otherUnsafeWaterHealthProblems: '',
+      unsafeWaterOtherDifficulties: '',
+      previousVisitLearnings: '',
+      previousVisitApplications: '',
+      previousVisitBarriers: '',
+      healthSupportPreferences: '',
     };
   }, [isCreate, selectedForm, pinId]);
 
@@ -273,22 +287,7 @@ export function FormEditor({
       </FormSection>
 
       <FormSection
-        title="Conflict Impact"
-        isOpen={expandedSection === 'conflict'}
-        onPress={() => setExpandedSection('conflict')}>
-        <GeneralSection
-          values={values}
-          setFieldValue={setFieldValue}
-          handleChange={handleChange}
-          errors={fieldErrors}
-          touched={touched}
-          disabled={!isEditing || busy}
-          mode="conflict"
-        />
-      </FormSection>
-
-      <FormSection
-        title="Health"
+        title="A: General Health"
         isOpen={expandedSection === 'health'}
         onPress={() => setExpandedSection('health')}>
         <HealthSection
@@ -300,10 +299,10 @@ export function FormEditor({
       </FormSection>
 
       <FormSection
-        title="Education"
-        isOpen={expandedSection === 'education'}
-        onPress={() => setExpandedSection('education')}>
-        <EducationSection
+        title="B: Acute Conditions Knowledge"
+        isOpen={expandedSection === 'acute'}
+        onPress={() => setExpandedSection('acute')}>
+        <AcuteKnowledgeSection
           values={values}
           setFieldValue={setFieldValue}
           handleChange={handleChange}
@@ -312,12 +311,35 @@ export function FormEditor({
       </FormSection>
 
       <FormSection
-        title="Water"
+        title="C: Chronic Conditions Knowledge"
+        isOpen={expandedSection === 'chronic'}
+        onPress={() => setExpandedSection('chronic')}>
+        <ChronicKnowledgeSection
+          values={values}
+          setFieldValue={setFieldValue}
+          handleChange={handleChange}
+          disabled={!isEditing || busy}
+        />
+      </FormSection>
+
+      <FormSection
+        title="D: Water"
         isOpen={expandedSection === 'water'}
         onPress={() => setExpandedSection('water')}>
         <WaterSection
           values={values}
           setFieldValue={setFieldValue}
+          handleChange={handleChange}
+          disabled={!isEditing || busy}
+        />
+      </FormSection>
+
+      <FormSection
+        title="E: Future Health Needs"
+        isOpen={expandedSection === 'future'}
+        onPress={() => setExpandedSection('future')}>
+        <FutureNeedsSection
+          values={values}
           handleChange={handleChange}
           disabled={!isEditing || busy}
         />

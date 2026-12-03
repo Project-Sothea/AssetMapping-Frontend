@@ -5,6 +5,7 @@ import m0001 from './0001_married_hawkeye.sql';
 import m0002 from './0002_bumpy_hulk.sql';
 import m0003 from './0003_little_gambit.sql';
 import m0004 from './0004_pin_owned_village.sql';
+import m0005 from './0005_december_2026_survey.sql';
 import journal from './meta/_journal.json';
 
 export default {
@@ -15,5 +16,6 @@ export default {
     m0002,
     m0003,
     m0004,
+    m0005,
   },
 };

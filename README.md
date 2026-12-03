@@ -94,7 +94,7 @@ EAS will inject these automatically at build time. You do not need `env` blocks 
 The two core data entities are **Pins** and **Forms**.
 
 - **Pin** — a location marker on the map. Represents a health facility or community site. Has a name, coordinates, address, type, and a list of attached images.
-- **Form** — a health assessment form linked to a pin. Contains sections for general demographics, health, education, and water.
+- **Form** — a health assessment form linked to a pin. Contains a general section followed by Sections A–E of the field survey script: general health, acute conditions knowledge, chronic conditions knowledge, water, and future health needs. Each section is a component in `features/forms/components/`. Answers to questions dropped from the script stay in the database and are kept when an older form is edited; option labels can change without changing the stored value (see `CheckboxGroup`).
 
 Each entity has the following sync metadata fields in the local SQLite database:
 

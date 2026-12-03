@@ -11,7 +11,6 @@ interface GeneralSectionProps {
   errors: Partial<Record<keyof FormValues, string>>;
   touched: Partial<Record<keyof FormValues, boolean>>;
   disabled?: boolean;
-  mode?: 'general' | 'conflict';
 }
 
 export default function GeneralSection({
@@ -21,66 +20,7 @@ export default function GeneralSection({
   errors,
   touched,
   disabled = false,
-  mode = 'general',
 }: GeneralSectionProps) {
-  if (mode === 'conflict') {
-    return (
-      <View style={{ gap: 12 }}>
-        <Text style={styles.question}>
-          Tell us more about how the conflict has affected your access to healthcare. Has
-          transportation to clinics / hospitals been affected by the war?
-        </Text>
-        <TextInput
-          style={[styles.input, styles.multilineInput]}
-          onChangeText={handleChange('conflictHealthcareAccess')}
-          value={values.conflictHealthcareAccess ?? ''}
-          placeholder="Your answer"
-          multiline
-          editable={!disabled}
-        />
-
-        <Text style={styles.question}>
-          Tell us more about how the conflict has affected how you manage your health. Do you still
-          visit the doctor for your health problems? Has the frequency changed?
-        </Text>
-        <TextInput
-          style={[styles.input, styles.multilineInput]}
-          onChangeText={handleChange('conflictHealthManagement')}
-          value={values.conflictHealthManagement ?? ''}
-          placeholder="Your answer"
-          multiline
-          editable={!disabled}
-        />
-
-        <Text style={styles.question}>
-          Tell us more about how the conflict has affected your access to clean water. Has
-          transportation or collection of potable water been affected by the war?
-        </Text>
-        <TextInput
-          style={[styles.input, styles.multilineInput]}
-          onChangeText={handleChange('conflictCleanWaterAccess')}
-          value={values.conflictCleanWaterAccess ?? ''}
-          placeholder="Your answer"
-          multiline
-          editable={!disabled}
-        />
-
-        <Text style={styles.question}>
-          Tell us more about how the conflict has affected your cost of living. What necessities are
-          more expensive because of the conflict?
-        </Text>
-        <TextInput
-          style={[styles.input, styles.multilineInput]}
-          onChangeText={handleChange('conflictCostOfLiving')}
-          value={values.conflictCostOfLiving ?? ''}
-          placeholder="Your answer"
-          multiline
-          editable={!disabled}
-        />
-      </View>
-    );
-  }
-
   return (
     <View style={{ gap: 12 }}>
       <Text style={styles.question}>What is your name?</Text>
@@ -93,24 +33,20 @@ export default function GeneralSection({
       />
 
       <Text style={styles.question}>What is your gender?</Text>
-      <RadioGroup
-        name="gender"
-        options={[
-          { label: 'Male', value: 'Male' },
-          { label: 'Female', value: 'Female' },
-        ]}
-        values={values}
-        setFieldValue={setFieldValue}
-        disabled={disabled}
-      />
-
-      <Text style={styles.question}>How old are you this year?</Text>
       <TextInput
         style={styles.input}
-        onChangeText={(value) => setFieldValue('age', value.trim() === '' ? null : Number(value))}
-        value={values.age === null || values.age === undefined ? '' : String(values.age)}
-        placeholder="Age"
-        keyboardType="number-pad"
+        onChangeText={handleChange('gender')}
+        value={values.gender ?? ''}
+        placeholder="Gender"
+        editable={!disabled}
+      />
+
+      <Text style={styles.question}>What is your household number?</Text>
+      <TextInput
+        style={styles.input}
+        onChangeText={handleChange('householdNumber')}
+        value={values.householdNumber ?? ''}
+        placeholder="Household number"
         editable={!disabled}
       />
 
@@ -119,7 +55,7 @@ export default function GeneralSection({
         style={styles.input}
         onChangeText={handleChange('dataCollectionDate')}
         value={values.dataCollectionDate ?? ''}
-        placeholder="e.g. 22 May 2026"
+        placeholder="e.g. 12 December 2026"
         editable={!disabled}
       />
       {errors.dataCollectionDate && touched.dataCollectionDate && (
@@ -127,8 +63,11 @@ export default function GeneralSection({
       )}
 
       <Text style={styles.question}>
-        Are you able to physically attend our health screening in December? Only put No if screening
-        is required and there are mobility issues.
+        Are you able to physically attend our health screening in December? (Only put NO if patient
+        REQUIRES HEALTH SCREENING AND has MOBILITY ISSUES) (Ask if relevant)
+      </Text>
+      <Text style={styles.note}>
+        Note: Only 6-8 home visits possible. Don&apos;t promise we can visit them.
       </Text>
       <RadioGroup
         name="canAttendHealthScreening"
@@ -151,6 +90,11 @@ const styles = StyleSheet.create({
     marginVertical: 6,
     color: '#333',
   },
+  note: {
+    fontSize: 14,
+    fontStyle: 'italic',
+    color: '#666',
+  },
   input: {
     borderWidth: 1,
     borderColor: '#ccc',
@@ -158,10 +102,6 @@ const styles = StyleSheet.create({
     marginVertical: 6,
     borderRadius: 4,
     minHeight: 40,
-  },
-  multilineInput: {
-    minHeight: 96,
-    textAlignVertical: 'top',
   },
   error: {
     color: 'red',

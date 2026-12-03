@@ -25,4 +25,5 @@ export const FORM_ARRAY_FIELDS = [
   'waterSources',
   'unsafeWaterTypes',
   'waterFilterNonUseReasons',
+  'unsafeWaterHealthProblems',
 ] as const satisfies readonly FormArrayFieldKey[];
