@@ -10,8 +10,6 @@ interface GeneralSectionProps {
   handleChange: (field: keyof FormValues) => (value: string) => void;
   errors: Partial<Record<keyof FormValues, string>>;
   touched: Partial<Record<keyof FormValues, boolean>>;
-  // Village and household code belong to the pin; the form only displays them.
-  pinVillage?: string | null;
   householdCode?: string | null;
   disabled?: boolean;
 }
@@ -22,7 +20,6 @@ export default function GeneralSection({
   handleChange,
   errors,
   touched,
-  pinVillage,
   householdCode,
   disabled = false,
 }: GeneralSectionProps) {
@@ -59,10 +56,6 @@ export default function GeneralSection({
         editable={!disabled}
       />
 
-      <Text style={styles.question}>Village (from the pin)</Text>
-      <Text style={styles.readOnly}>{pinVillage || 'Not set on the pin'}</Text>
-      <Text style={styles.note}>Edit the pin to change the village.</Text>
-
       <Text style={styles.question}>What is your household number?</Text>
       <Text style={styles.readOnly}>{householdCode || values.householdNumber || 'Not set'}</Text>
       <Text style={styles.note}>The pin&apos;s household code is saved with this form.</Text>
@@ -82,9 +75,6 @@ export default function GeneralSection({
       <Text style={styles.question}>
         Are you able to physically attend our health screening in December? (Only put NO if patient
         REQUIRES HEALTH SCREENING AND has MOBILITY ISSUES) (Ask if relevant)
-      </Text>
-      <Text style={styles.note}>
-        Note: Only 6-8 home visits possible. Don&apos;t promise we can visit them.
       </Text>
       <RadioGroup
         name="canAttendHealthScreening"

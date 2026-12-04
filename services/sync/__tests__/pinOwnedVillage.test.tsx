@@ -49,7 +49,7 @@ afterEach(async () => {
   client.clear();
 });
 
-test.each(['', '   ', 'Singapore'])(
+test.each(['', '   ', 'Singapore', 'Other'])(
   'new pins reject missing or unsupported village %j',
   async (cityVillage) => {
     await expect(savePin({ ...pin, cityVillage })).rejects.toThrow(/village/i);
@@ -198,7 +198,8 @@ test('pin village opens as a form choice, selects Test Village and saves without
   expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ cityVillage: 'Test Village' }));
 });
 
-test('form UI does not ask which village the respondent is from', async () => {
+test('the form keeps the village on its parent pin', async () => {
+  await savePin(pin);
   await act(async () => {
     renderer = create(
       <QueryClientProvider client={client}>
@@ -212,7 +213,7 @@ test('form UI does not ask which village the respondent is from', async () => {
       .map((node) => node.props.children)
       .flat()
       .join(' ')
-  ).not.toContain('Which village are you from?');
+  ).not.toMatch(/Which village are you from\?|Village \(from the pin\)|Test Village/);
 });
 
 test('editing a legacy NULL-village pin in the UI preserves its blank village and address', async () => {

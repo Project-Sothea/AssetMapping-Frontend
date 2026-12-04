@@ -9,6 +9,7 @@ interface HealthSectionProps {
   values: FormValues;
   setFieldValue: (field: keyof FormValues, value: FormValues[keyof FormValues]) => void;
   handleChange: (field: keyof FormValues) => (value: string) => void;
+  isDecemberForm: boolean;
   disabled?: boolean;
 }
 
@@ -16,6 +17,7 @@ export default function HealthSection({
   values,
   setFieldValue,
   handleChange,
+  isDecemberForm,
   disabled = false,
 }: HealthSectionProps) {
   return (
@@ -188,18 +190,23 @@ export default function HealthSection({
         disabled={disabled}
       />
 
-      <Text style={styles.question}>
-        Why do you not use the poverty card even if you have it? (Only for those who have the
-        poverty card but do not use it)
-      </Text>
-      <TextInput
-        style={[styles.input, styles.multilineInput]}
-        placeholder="Your answer"
-        value={values.povertyCardNonUseReasons ?? ''}
-        onChangeText={handleChange('povertyCardNonUseReasons')}
-        multiline
-        editable={!disabled}
-      />
+      {(!isDecemberForm || values.povertyCardSchemeAwareness === 'do_not_use') && (
+        <>
+          <Text style={styles.question}>
+            Why do you not use the poverty card even if you have it? (Only for those who have the
+            poverty card but do not use it)
+          </Text>
+          <TextInput
+            style={[styles.input, styles.multilineInput]}
+            accessibilityLabel="Reason for not using the poverty card"
+            placeholder="Your answer"
+            value={values.povertyCardNonUseReasons ?? ''}
+            onChangeText={handleChange('povertyCardNonUseReasons')}
+            multiline
+            editable={!disabled}
+          />
+        </>
+      )}
 
       <Text style={styles.question}>How often do you usually brush your teeth?</Text>
       <RadioGroup

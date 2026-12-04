@@ -10,7 +10,7 @@ import { Alert, Text, TextInput, TouchableOpacity } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import initSqlJs from 'sql.js/dist/sql-asm.js';
 
-import { forms } from '~/db/schema';
+import { forms, syncQueue } from '~/db/schema';
 import CheckboxGroup from '~/features/forms/components/CheckboxGroup';
 import { FormEditor } from '~/features/forms/components/FormEditor';
 import FormSection from '~/features/forms/components/FormSection';
@@ -170,7 +170,7 @@ test('"No, don\'t have" and "I\'m not sure" cannot be combined with other answer
   expect(selected('unsafeWaterTypes')).toEqual(["I'm not sure"]);
 });
 
-test('answering Yes to knowing where to find a doctor asks where', async () => {
+test('changing the doctor answer to No hides the clinic and clears it from the queued form', async () => {
   await mount();
   await openSection('A: General Health');
   const whereBoxes = () =>
@@ -181,6 +181,44 @@ test('answering Yes to knowing where to find a doctor asks where', async () => {
 
   await tick(RadioGroup, 'knowWhereToFindDoctor', 'Yes');
   expect(whereBoxes()).toHaveLength(1);
+  await act(async () => whereBoxes()[0].props.onChangeText('Local clinic'));
+  await tick(RadioGroup, 'knowWhereToFindDoctor', 'No');
+  expect(whereBoxes()).toHaveLength(0);
+  await save();
+
+  const { payload } = db
+    .select()
+    .from(syncQueue)
+    .all()
+    .find((row) => row.entityType === 'form')!;
+  expect(JSON.parse(payload)).toMatchObject({
+    knowWhereToFindDoctor: 'no',
+    otherKnowWhereToFindDoctor: null,
+  });
+});
+
+test.each([
+  ["Yes, but I don't use it", "I don't know how to use it"],
+  ['Yes, and I use it', null],
+])('the poverty-card follow-up saves only when relevant (%s)', async (answer, reason) => {
+  await mount();
+  await openSection('A: General Health');
+  const reasonBoxes = () =>
+    renderer.root.findAll(
+      (node) =>
+        node.type === TextInput &&
+        node.props.accessibilityLabel === 'Reason for not using the poverty card'
+    );
+  expect(reasonBoxes()).toHaveLength(0);
+
+  await tick(RadioGroup, 'povertyCardSchemeAwareness', "Yes, but I don't use it");
+  await act(async () => reasonBoxes()[0].props.onChangeText("I don't know how to use it"));
+  await tick(RadioGroup, 'povertyCardSchemeAwareness', answer);
+  expect(reasonBoxes()).toHaveLength(reason === null ? 0 : 1);
+  await save();
+
+  const saved = await getFormById(db.select().from(forms).all()[0].id);
+  expect(saved!.povertyCardNonUseReasons).toBe(reason);
 });
 
 test('editing an older form keeps answers to questions no longer asked', async () => {
@@ -190,6 +228,9 @@ test('editing an older form keeps answers to questions no longer asked', async (
     villageId: 'A1',
     age: 40,
     conflictHealthcareAccess: 'Roads were closed',
+    knowWhereToFindDoctor: 'no',
+    otherKnowWhereToFindDoctor: 'Previously recorded clinic',
+    povertyCardNonUseReasons: 'Previously recorded reason',
   } as Parameters<typeof saveForm>[0]);
   await mount((await getFormById(old.id))!);
   await save();
@@ -198,6 +239,8 @@ test('editing an older form keeps answers to questions no longer asked', async (
   expect(saved).toMatchObject({
     age: 40,
     conflictHealthcareAccess: 'Roads were closed',
+    otherKnowWhereToFindDoctor: 'Previously recorded clinic',
+    povertyCardNonUseReasons: 'Previously recorded reason',
   });
   // Older forms are never relabelled as December forms.
   expect(saved!.questionnaireVersion ?? null).toBeNull();

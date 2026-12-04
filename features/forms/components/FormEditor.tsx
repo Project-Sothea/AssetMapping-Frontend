@@ -261,6 +261,12 @@ export function FormEditor({
         : vals.householdNumber?.trim() || dataCollectionDate;
       const submissionValues: FormValues = {
         ...vals,
+        ...(isDecember && {
+          otherKnowWhereToFindDoctor:
+            vals.knowWhereToFindDoctor === 'yes' ? vals.otherKnowWhereToFindDoctor : null,
+          povertyCardNonUseReasons:
+            vals.povertyCardSchemeAwareness === 'do_not_use' ? vals.povertyCardNonUseReasons : null,
+        }),
         // Relationship IDs come from the open record, not editable form state.
         pinId: parentPinId,
         name:
@@ -309,7 +315,6 @@ export function FormEditor({
           handleChange={handleChange}
           errors={fieldErrors}
           touched={touched}
-          pinVillage={pin?.cityVillage}
           householdCode={isDecemberForm ? pin?.name : undefined}
           disabled={!isEditing || busy}
         />
@@ -323,6 +328,7 @@ export function FormEditor({
           values={values}
           setFieldValue={setFieldValue}
           handleChange={handleChange}
+          isDecemberForm={isDecemberForm}
           disabled={!isEditing || busy}
         />
       </FormSection>

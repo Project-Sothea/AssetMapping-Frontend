@@ -85,7 +85,7 @@ export default function CheckboxGroup({
 const styles = StyleSheet.create({
   checkboxContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 8,
   },
   checkbox: {
@@ -94,6 +94,7 @@ const styles = StyleSheet.create({
     height: 18,
   },
   label: {
+    flex: 1,
     fontSize: 16,
     color: '#333',
   },

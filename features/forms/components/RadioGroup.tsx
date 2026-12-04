@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   },
   checkboxContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 8, // more space between rows
   },
   checkbox: {
@@ -89,6 +89,7 @@ const styles = StyleSheet.create({
     borderRadius: 11, // make it circular
   },
   label: {
+    flex: 1,
     fontSize: 16,
     color: '#333',
   },
