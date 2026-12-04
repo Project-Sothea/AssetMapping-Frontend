@@ -143,6 +143,22 @@ export const forms = sqliteTable('forms', {
   handwashingBeforeMeals: text(),
   handwashingBeforeMealsReason: text(),
   pressingHealthNeed: text(),
+
+  // December 2026 survey
+  questionnaireVersion: text(),
+  mostImpactfulConditionDescription: text(),
+  conditionManagementDifficulty: text(),
+  lastMedicalCareExperience: text(),
+  healthyLivingPractices: text(),
+  healthierEatingChangesNeeded: text(),
+  unsafeWaterHealthProblems: text(), // JSON array
+  otherUnsafeWaterHealthProblems: text(),
+  unsafeWaterOtherDifficulties: text(),
+  previousVisitLearningRecall: text(),
+  previousVisitLearningApplication: text(),
+  previousVisitLearningBarriers: text(),
+  currentHealthConcern: text(),
+  futureHealthSupportRequested: text(),
 });
 
 /**

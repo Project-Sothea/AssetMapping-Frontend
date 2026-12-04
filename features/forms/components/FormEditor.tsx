@@ -1,4 +1,4 @@
-import type { Form } from '@assetmapping/shared-types';
+import type { Form, Pin } from '@assetmapping/shared-types';
 import { MaterialIcons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useMemo, useState } from 'react';
@@ -6,6 +6,7 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { ScrollView, Alert, View, TouchableOpacity, StyleSheet } from 'react-native';
 import { z } from 'zod';
 
+import { getPinById } from '~/features/pins/services/PinService';
 import { useTransferState } from '~/hooks/RealTimeSync/useTransferState';
 import Spacer from '~/shared/components/ui/Spacer';
 import { ErrorHandler } from '~/shared/utils/errorHandling';
@@ -15,8 +16,10 @@ import { useDeleteForm } from '../hooks/useDeleteForm';
 import { useUpdateForm } from '../hooks/useUpdateForm';
 import type { FormValues } from '../types';
 
-import EducationSection from './EducationSection';
+import AcuteKnowledgeSection from './AcuteKnowledgeSection';
+import ChronicKnowledgeSection from './ChronicKnowledgeSection';
 import FormSection from './FormSection';
+import FutureNeedsSection from './FutureNeedsSection';
 import GeneralSection from './GeneralSection';
 import HealthSection from './HealthSection';
 import WaterSection from './WaterSection';
@@ -33,7 +36,10 @@ type FormEditorProps = {
   onToggleEdit?: (next: boolean) => void;
 };
 
-type SectionOrder = 'general' | 'conflict' | 'health' | 'education' | 'water';
+type SectionOrder = 'general' | 'health' | 'acute' | 'chronic' | 'water' | 'future';
+
+// Set only on forms created with this questionnaire; older forms keep their own value.
+export const DECEMBER_2026_QUESTIONNAIRE = 'dec-2026';
 
 const formatCollectionDate = () =>
   new Date().toLocaleDateString('en-GB', {
@@ -56,6 +62,19 @@ export function FormEditor({
   const [expandedSection, setExpandedSection] = useState<SectionOrder>('general');
 
   const isCreate = selectedForm === null;
+  const parentId = selectedForm ? selectedForm.pinId : pinId;
+  const [pin, setPin] = useState<Pin | null>(null);
+
+  // The parent pin cannot change while its form is open, so read it once for display.
+  useEffect(() => {
+    let active = true;
+    getPinById(parentId)
+      .then((found) => active && setPin(found))
+      .catch(() => active && setPin(null));
+    return () => {
+      active = false;
+    };
+  }, [parentId]);
 
   const defaults = useMemo((): FormValues => {
     if (!isCreate) {
@@ -70,6 +89,7 @@ export function FormEditor({
     }
     return {
       pinId,
+      questionnaireVersion: DECEMBER_2026_QUESTIONNAIRE,
       villageId: '',
       name: '',
       dataCollectionDate: formatCollectionDate(),
@@ -148,6 +168,19 @@ export function FormEditor({
       handwashingBeforeMeals: '',
       handwashingBeforeMealsReason: '',
       pressingHealthNeed: '',
+      mostImpactfulConditionDescription: '',
+      conditionManagementDifficulty: '',
+      lastMedicalCareExperience: '',
+      healthyLivingPractices: '',
+      healthierEatingChangesNeeded: '',
+      unsafeWaterHealthProblems: [],
+      otherUnsafeWaterHealthProblems: '',
+      unsafeWaterOtherDifficulties: '',
+      previousVisitLearningRecall: '',
+      previousVisitLearningApplication: '',
+      previousVisitLearningBarriers: '',
+      currentHealthConcern: '',
+      futureHealthSupportRequested: '',
     };
   }, [isCreate, selectedForm, pinId]);
 
@@ -173,6 +206,7 @@ export function FormEditor({
   }, [selectedForm, onToggleEdit]);
 
   const values = watch();
+  const isDecemberForm = values.questionnaireVersion === DECEMBER_2026_QUESTIONNAIRE;
 
   const fieldErrors: Partial<Record<keyof FormValues, string>> = useMemo(() => {
     const next: Partial<Record<keyof FormValues, string>> = {};
@@ -213,19 +247,32 @@ export function FormEditor({
           'Please reopen the pin before saving this form. Your answers are still here.'
         );
       }
-      const dataCollectionDate =
-        vals.dataCollectionDate?.trim() ||
-        vals.householdNumber?.trim() ||
-        vals.villageId?.trim() ||
-        '';
+      const isDecember = vals.questionnaireVersion === DECEMBER_2026_QUESTIONNAIRE;
+      // December forms record the pin's household code and never mix it with the
+      // collection date; older forms keep their original fallbacks.
+      const dataCollectionDate = isDecember
+        ? vals.dataCollectionDate?.trim() || ''
+        : vals.dataCollectionDate?.trim() ||
+          vals.householdNumber?.trim() ||
+          vals.villageId?.trim() ||
+          '';
+      const householdNumber = isDecember
+        ? (await getPinById(parentPinId))?.name?.trim() || vals.householdNumber?.trim() || null
+        : vals.householdNumber?.trim() || dataCollectionDate;
       const submissionValues: FormValues = {
         ...vals,
+        ...(isDecember && {
+          otherKnowWhereToFindDoctor:
+            vals.knowWhereToFindDoctor === 'yes' ? vals.otherKnowWhereToFindDoctor : null,
+          povertyCardNonUseReasons:
+            vals.povertyCardSchemeAwareness === 'do_not_use' ? vals.povertyCardNonUseReasons : null,
+        }),
         // Relationship IDs come from the open record, not editable form state.
         pinId: parentPinId,
         name:
           vals.name?.trim() || (dataCollectionDate ? `Date collected ${dataCollectionDate}` : ''),
         dataCollectionDate,
-        householdNumber: vals.householdNumber?.trim() || dataCollectionDate,
+        householdNumber,
         villageId: vals.villageId?.trim() || dataCollectionDate,
       };
       if (selectedForm) {
@@ -268,42 +315,29 @@ export function FormEditor({
           handleChange={handleChange}
           errors={fieldErrors}
           touched={touched}
+          householdCode={isDecemberForm ? pin?.name : undefined}
           disabled={!isEditing || busy}
         />
       </FormSection>
 
       <FormSection
-        title="Conflict Impact"
-        isOpen={expandedSection === 'conflict'}
-        onPress={() => setExpandedSection('conflict')}>
-        <GeneralSection
-          values={values}
-          setFieldValue={setFieldValue}
-          handleChange={handleChange}
-          errors={fieldErrors}
-          touched={touched}
-          disabled={!isEditing || busy}
-          mode="conflict"
-        />
-      </FormSection>
-
-      <FormSection
-        title="Health"
+        title="A: General Health"
         isOpen={expandedSection === 'health'}
         onPress={() => setExpandedSection('health')}>
         <HealthSection
           values={values}
           setFieldValue={setFieldValue}
           handleChange={handleChange}
+          isDecemberForm={isDecemberForm}
           disabled={!isEditing || busy}
         />
       </FormSection>
 
       <FormSection
-        title="Education"
-        isOpen={expandedSection === 'education'}
-        onPress={() => setExpandedSection('education')}>
-        <EducationSection
+        title="B: Acute Conditions Knowledge"
+        isOpen={expandedSection === 'acute'}
+        onPress={() => setExpandedSection('acute')}>
+        <AcuteKnowledgeSection
           values={values}
           setFieldValue={setFieldValue}
           handleChange={handleChange}
@@ -312,12 +346,35 @@ export function FormEditor({
       </FormSection>
 
       <FormSection
-        title="Water"
+        title="C: Chronic Conditions Knowledge"
+        isOpen={expandedSection === 'chronic'}
+        onPress={() => setExpandedSection('chronic')}>
+        <ChronicKnowledgeSection
+          values={values}
+          setFieldValue={setFieldValue}
+          handleChange={handleChange}
+          disabled={!isEditing || busy}
+        />
+      </FormSection>
+
+      <FormSection
+        title="D: Water"
         isOpen={expandedSection === 'water'}
         onPress={() => setExpandedSection('water')}>
         <WaterSection
           values={values}
           setFieldValue={setFieldValue}
+          handleChange={handleChange}
+          disabled={!isEditing || busy}
+        />
+      </FormSection>
+
+      <FormSection
+        title="E: Future Health Needs"
+        isOpen={expandedSection === 'future'}
+        onPress={() => setExpandedSection('future')}>
+        <FutureNeedsSection
+          values={values}
           handleChange={handleChange}
           disabled={!isEditing || busy}
         />

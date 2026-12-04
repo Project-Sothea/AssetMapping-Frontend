@@ -13,6 +13,9 @@ interface RadioGroupProps {
   otherFieldName?: string;
   otherValue?: string;
   onOtherChange?: (text: string) => void;
+  // Option that reveals the follow-up text box, e.g. "Yes → Where?"
+  otherOptionValue?: string | boolean;
+  otherPlaceholder?: string;
   disabled?: boolean;
 }
 
@@ -26,13 +29,15 @@ export default function RadioGroup({
   otherFieldName,
   otherValue,
   onOtherChange,
+  otherOptionValue = 'others',
+  otherPlaceholder = 'Please specify',
   disabled = false,
 }: RadioGroupProps) {
   return (
     <View>
       {options.map((opt) => {
         const isSelected = values[name] === opt.value;
-        const showOther = opt.value === 'others' && isSelected && otherFieldName;
+        const showOther = opt.value === otherOptionValue && isSelected && otherFieldName;
 
         return (
           <View key={String(opt.value)} style={styles.optionBlock}>
@@ -52,7 +57,7 @@ export default function RadioGroup({
             {showOther && (
               <TextInput
                 style={styles.otherInput} // same style as your input
-                placeholder="Please specify"
+                placeholder={otherPlaceholder}
                 value={otherValue}
                 onChangeText={onOtherChange}
                 autoFocus
@@ -74,7 +79,7 @@ const styles = StyleSheet.create({
   },
   checkboxContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 8, // more space between rows
   },
   checkbox: {
@@ -84,6 +89,7 @@ const styles = StyleSheet.create({
     borderRadius: 11, // make it circular
   },
   label: {
+    flex: 1,
     fontSize: 16,
     color: '#333',
   },

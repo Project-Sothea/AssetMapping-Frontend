@@ -3,9 +3,14 @@ import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 import { FormValues } from '../types';
 
+// The value is what gets stored; a separate label lets wording change without
+// splitting answers from earlier surveys. An exclusive option (e.g. "No, don't
+// have") cannot be selected together with any other option.
+export type CheckboxOption = string | { label: string; value: string; exclusive?: boolean };
+
 interface CheckboxGroupProps {
   name: keyof FormValues;
-  options: string[];
+  options: CheckboxOption[];
   values: FormValues;
   setFieldValue: (field: keyof FormValues, value: FormValues[keyof FormValues]) => void;
   errors?: string;
@@ -28,6 +33,10 @@ export default function CheckboxGroup({
   onOtherChange,
   disabled = false,
 }: CheckboxGroupProps) {
+  const exclusiveValues = options.flatMap((opt) =>
+    typeof opt !== 'string' && opt.exclusive ? [opt.value] : []
+  );
+
   const handleCheckbox = (opt: string) => {
     if (disabled) return;
     const currentArray = (Array.isArray(values[name]) ? values[name] : []) as string[];
@@ -36,24 +45,29 @@ export default function CheckboxGroup({
         name,
         currentArray.filter((v) => v !== opt)
       );
+    } else if (exclusiveValues.includes(opt)) {
+      setFieldValue(name, [opt]);
     } else {
-      setFieldValue(name, [...currentArray, opt]);
+      setFieldValue(name, [...currentArray.filter((v) => !exclusiveValues.includes(v)), opt]);
     }
   };
 
   return (
     <View>
-      {options.map((opt) => (
-        <View key={opt} style={styles.checkboxContainer}>
-          <Checkbox
-            value={(Array.isArray(values[name]) ? values[name] : []).includes(opt)}
-            onValueChange={() => handleCheckbox(opt)}
-            style={styles.checkbox}
-            disabled={disabled}
-          />
-          <Text style={styles.label}>{opt}</Text>
-        </View>
-      ))}
+      {options.map((opt) => {
+        const { label, value } = typeof opt === 'string' ? { label: opt, value: opt } : opt;
+        return (
+          <View key={value} style={styles.checkboxContainer}>
+            <Checkbox
+              value={(Array.isArray(values[name]) ? values[name] : []).includes(value)}
+              onValueChange={() => handleCheckbox(value)}
+              style={styles.checkbox}
+              disabled={disabled}
+            />
+            <Text style={styles.label}>{label}</Text>
+          </View>
+        );
+      })}
       {otherFieldName && Array.isArray(values[name]) && values[name].includes('Others') && (
         <TextInput
           style={styles.input}
@@ -71,7 +85,7 @@ export default function CheckboxGroup({
 const styles = StyleSheet.create({
   checkboxContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 8,
   },
   checkbox: {
@@ -80,6 +94,7 @@ const styles = StyleSheet.create({
     height: 18,
   },
   label: {
+    flex: 1,
     fontSize: 16,
     color: '#333',
   },

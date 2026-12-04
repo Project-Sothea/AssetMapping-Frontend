@@ -21,7 +21,7 @@ export default function WaterSection({
   return (
     <View style={{ gap: 12 }}>
       <Text style={styles.question}>
-        What are your sources of water for daily use (e.g., drinking, showering, cooking)?
+        Where do you get water for daily use? (Select all that apply)
       </Text>
       <CheckboxGroup
         name="waterSources"
@@ -31,8 +31,7 @@ export default function WaterSection({
           'Bottled water',
           'Rainwater',
           'Lake water',
-          'I do not know',
-          'Others',
+          { label: 'Other', value: 'Others' },
         ]}
         values={values}
         setFieldValue={setFieldValue}
@@ -43,7 +42,7 @@ export default function WaterSection({
       />
 
       <Text style={styles.question}>
-        What kinds of water do you think are NOT safe for drinking?
+        What kinds of water do you think are NOT safe for drinking? (Select all that apply)
       </Text>
       <CheckboxGroup
         name="unsafeWaterTypes"
@@ -51,10 +50,13 @@ export default function WaterSection({
           'Unboiled water',
           'Rainwater',
           'Lake water',
-          'Water with visible dirt or debris',
-          'Water stored in an open container for a long time',
-          'Unclean water is safe to drink',
-          "I'm not sure",
+          { label: 'Water with visible dirt', value: 'Water with visible dirt or debris' },
+          {
+            label: 'Water stored in open container',
+            value: 'Water stored in an open container for a long time',
+          },
+          { label: 'Unclean water is safe', value: 'Unclean water is safe to drink' },
+          { label: "I'm not sure", value: "I'm not sure", exclusive: true },
           'Others',
         ]}
         values={values}
@@ -64,50 +66,43 @@ export default function WaterSection({
         onOtherChange={handleChange('otherUnsafeWaterTypes')}
         disabled={disabled}
       />
+      <Text style={styles.note}>Poster can be added here: Hydration</Text>
 
       <Text style={styles.question}>
-        Do you know some of the negative health consequences from not drinking clean water?
+        Which of the following health problems can be caused by drinking unclean water? (Select all
+        that apply)
       </Text>
-      <RadioGroup
-        name="waterHealthConsequences"
+      <CheckboxGroup
+        name="unsafeWaterHealthProblems"
         options={[
-          {
-            label:
-              'Yes. Getting sick, not being able to work or go to school, needing to go to the hospital',
-            value: 'yes_specific',
-          },
-          {
-            label:
-              "No, I know it's harmful but I don't know what are the negative health consequences",
-            value: 'harmful_unsure_specifics',
-          },
-          { label: "No, I don't think it is harmful", value: 'not_harmful' },
+          'Stomachache',
+          'Diarrhoea',
+          'Vomiting',
+          'Fever',
+          'Headache',
+          'Toothache',
+          'I do not know',
+          'Others',
         ]}
         values={values}
         setFieldValue={setFieldValue}
+        otherFieldName="otherUnsafeWaterHealthProblems"
+        otherValue={values.otherUnsafeWaterHealthProblems ?? undefined}
+        onOtherChange={handleChange('otherUnsafeWaterHealthProblems')}
         disabled={disabled}
       />
 
       <Text style={styles.question}>
-        Do you know some of the negative socioeconomic consequences from not drinking clean water?
+        Apart from health problems, what other difficulties, if any, do you think drinking unsafe
+        water can cause for individuals and families?
       </Text>
-      <RadioGroup
-        name="waterSocioeconomicConsequences"
-        options={[
-          {
-            label: 'Yes. Not being able to go to work, needing to spend money to visit the doctor',
-            value: 'yes_specific',
-          },
-          {
-            label:
-              "No, I know there are negative socioeconomic consequences but I don't know what they are specifically",
-            value: 'consequences_unsure_specifics',
-          },
-          { label: "No, I don't think there are socioeconomic consequences", value: 'none' },
-        ]}
-        values={values}
-        setFieldValue={setFieldValue}
-        disabled={disabled}
+      <TextInput
+        style={[styles.input, styles.multilineInput]}
+        placeholder="Your answer"
+        value={values.unsafeWaterOtherDifficulties ?? ''}
+        onChangeText={handleChange('unsafeWaterOtherDifficulties')}
+        multiline
+        editable={!disabled}
       />
 
       <Text style={styles.question}>Do you know what water filters are?</Text>
@@ -115,7 +110,7 @@ export default function WaterSection({
         name="waterFilterAwareness"
         options={[
           { label: 'Yes', value: 'yes' },
-          { label: "No, I don't know", value: 'no' },
+          { label: 'No', value: 'no' },
         ]}
         values={values}
         setFieldValue={setFieldValue}
@@ -123,8 +118,8 @@ export default function WaterSection({
       />
 
       <Text style={styles.question}>
-        Have you used a water filter before? If yes, how has the experience been? If no, would you
-        be open to trying it out?
+        Have you used it before? (If yes, how has the experience been and do you experience any
+        difficulties in using or maintaining it? If no, would you be open to trying it out)
       </Text>
       <TextInput
         style={[styles.input, styles.multilineInput]}
@@ -135,39 +130,25 @@ export default function WaterSection({
         editable={!disabled}
       />
 
-      <Text style={styles.question}>Do you wash your hands before meals?</Text>
-      <RadioGroup
-        name="handwashingBeforeMeals"
+      <Text style={styles.question}>
+        If no, what prevents your household from using a water filter?
+      </Text>
+      <CheckboxGroup
+        name="waterFilterNonUseReasons"
         options={[
-          { label: 'Yes', value: 'yes' },
-          { label: 'No', value: 'no' },
+          'Too expensive',
+          "Don't know where to obtain one",
+          "Don't know how to use one",
+          "Don't think one is necessary",
+          'Prefer other ways of treating water',
+          'Others',
         ]}
         values={values}
         setFieldValue={setFieldValue}
+        otherFieldName="otherWaterFilterNonUseReasons"
+        otherValue={values.otherWaterFilterNonUseReasons ?? undefined}
+        onOtherChange={handleChange('otherWaterFilterNonUseReasons')}
         disabled={disabled}
-      />
-
-      <Text style={styles.question}>If no, specify why you do not wash your hands.</Text>
-      <TextInput
-        style={[styles.input, styles.multilineInput]}
-        placeholder="Your answer"
-        value={values.handwashingBeforeMealsReason ?? ''}
-        onChangeText={handleChange('handwashingBeforeMealsReason')}
-        multiline
-        editable={!disabled}
-      />
-
-      <Text style={styles.question}>
-        What is your most pressing health need or concern right now? How would you like Project
-        Sothea to best support your health in the future?
-      </Text>
-      <TextInput
-        style={[styles.input, styles.multilineInput]}
-        placeholder="Your answer"
-        value={values.pressingHealthNeed ?? ''}
-        onChangeText={handleChange('pressingHealthNeed')}
-        multiline
-        editable={!disabled}
       />
     </View>
   );
@@ -179,6 +160,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginVertical: 6,
     color: '#333',
+  },
+  note: {
+    fontSize: 14,
+    fontStyle: 'italic',
+    color: '#666',
   },
   input: {
     borderWidth: 1,
