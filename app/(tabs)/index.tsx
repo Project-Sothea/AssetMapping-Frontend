@@ -2,6 +2,7 @@ import type { Pin } from '@assetmapping/shared-types';
 import { useRouter, useFocusEffect } from 'expo-router';
 import React, { useState, useMemo, useCallback } from 'react';
 import { ImageBackground, StyleSheet, FlatList, Text, TextInput } from 'react-native';
+import { v4 as uuidv4 } from 'uuid';
 
 import backgroundImage from '~/assets/home-background.png';
 import { PinCard } from '~/features/pins/components/PinCard';
@@ -56,6 +57,7 @@ export default function PinScreen() {
       params: {
         lat: pin.lat,
         lng: pin.lng,
+        focusRequestId: uuidv4(),
       },
     });
   };

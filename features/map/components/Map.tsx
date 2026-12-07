@@ -34,7 +34,7 @@ const DEFAULT_STYLE_URL = MapboxGL.StyleURL.SatelliteStreet;
 const OFFLINE_STYLE_URL = MapboxGL.StyleURL.Street;
 
 type MapProps = {
-  initialCoords?: Coordinates;
+  pinFocus?: { coordinates: Coordinates; requestId: string };
 };
 
 // RNMapbox passes this payload at runtime even though its callback type has no arguments.
@@ -56,12 +56,13 @@ type PinModalState =
   | { mode: 'view'; pin: Pin }
   | null;
 
-export default function Map({ initialCoords }: MapProps = {}) {
+export default function Map({ pinFocus }: MapProps = {}) {
   const pins = useFetchLocalPins();
   const [mapKey, setMapKey] = useState(0);
   const mapGeneration = useRef(0);
   const styleLoaded = useRef(false);
   const cameraRef = useRef<Camera>(null);
+  const handledPinFocus = useRef<string | undefined>(undefined);
   const [styleUrl, setStyleUrl] = useState<string>(DEFAULT_STYLE_URL);
   const [mapIssue, setMapIssue] = useState<MapIssue | null>(null);
 
@@ -80,12 +81,15 @@ export default function Map({ initialCoords }: MapProps = {}) {
   const showSearchMarker = searchResult && canDisplayOnMap(searchResult);
 
   useEffect(() => {
-    if (!initialCoords || !canDisplayOnMap(initialCoords)) return;
+    if (!screenIsFocused || !pinFocus || handledPinFocus.current === pinFocus.requestId) return;
+    if (!canDisplayOnMap(pinFocus.coordinates)) return;
+
+    handledPinFocus.current = pinFocus.requestId;
     setSearchInput('');
     setSearchError(null);
     setSearchResult(null);
-    setCameraTarget({ coordinates: initialCoords, zoomLevel: PIN_ZOOM });
-  }, [initialCoords]);
+    setCameraTarget({ coordinates: pinFocus.coordinates, zoomLevel: PIN_ZOOM });
+  }, [pinFocus, screenIsFocused]);
 
   const moveToTarget = useCallback(() => {
     cameraRef.current?.setCamera({

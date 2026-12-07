@@ -1,7 +1,14 @@
+import { useIsFocused } from '@react-navigation/native';
+import { ExpoRoot, Tabs } from 'expo-router';
+import { inMemoryContext } from 'expo-router/build/testing-library/context-stubs';
 import React from 'react';
 import { Alert, Text, TextInput, TouchableOpacity } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
+import PinsScreen from '~/app/(tabs)/index';
+import MapScreen from '~/app/(tabs)/map';
+
+import type { PinCard } from '../../pins/components/PinCard';
 import { PinModal } from '../../pins/components/PinModal';
 
 import Map from './Map';
@@ -11,7 +18,16 @@ const mockGetLastKnownLocation = jest.fn();
 
 jest.mock('react-native-get-random-values', () => ({}));
 jest.mock('@expo/vector-icons', () => ({ MaterialIcons: 'Icon' }));
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: jest.fn(),
+}));
+jest.mock('expo-linking', () => ({
+  ...jest.requireActual('expo-linking'),
+  createURL: (path: string) => `sotheaassets://${path}`,
+  resolveScheme: () => 'sotheaassets',
+  addEventListener: () => ({ remove: jest.fn() }),
+}));
 jest.mock('@rnmapbox/maps', () => ({
   Camera: (() => {
     const react = jest.requireActual<typeof React>('react');
@@ -39,7 +55,23 @@ jest.mock('~/services/mapbox', () => ({
     locationManager: { stop: jest.fn(), getLastKnownLocation: () => mockGetLastKnownLocation() },
   },
 }));
-jest.mock('~/features/pins/hooks/useFetchPins', () => ({ useFetchLocalPins: () => [] }));
+const mockPins = [
+  { id: 'a', name: 'A', cityVillage: 'Svay Sor', lat: 12.8, lng: 103.3 },
+  { id: 'b', name: 'B', cityVillage: 'Svay Sor', lat: 12.9, lng: 103.5 },
+];
+jest.mock('~/features/pins/hooks/useFetchPins', () => ({ useFetchLocalPins: () => mockPins }));
+jest.mock('~/features/pins/components/VillageDropdown', () => ({ VillageDropdown: () => null }));
+jest.mock('~/shared/components/ui/SwipeableCard', () => ({ closeCurrentSwipeable: jest.fn() }));
+jest.mock('~/features/pins/components/PinCard', () => ({
+  PinCard: ({ pin, onNavigateToMap }: React.ComponentProps<typeof PinCard>) => {
+    const react = jest.requireActual<typeof React>('react');
+    const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
+    return react.createElement(TouchableOpacity, {
+      testID: `open-map-${pin.id}`,
+      onPress: () => onNavigateToMap?.(pin),
+    });
+  },
+}));
 jest.mock('~/hooks/RealTimeSync/useTransferState', () => ({
   useTransferState: () => ({ busy: false, setupReady: true }),
 }));
@@ -47,6 +79,7 @@ jest.mock('../../pins/components/PinModal', () => ({ PinModal: jest.fn(() => nul
 
 let renderer: ReactTestRenderer;
 beforeEach(async () => {
+  jest.mocked(useIsFocused).mockReturnValue(true);
   mockSetCamera.mockClear();
   mockGetLastKnownLocation.mockReset();
   jest.mocked(PinModal).mockClear();
@@ -166,7 +199,10 @@ test('an unexpected error after the style is loaded does not mark the entire map
   expect(showsNotice('Map unavailable')).toBe(false);
 });
 
-const searchInput = () => renderer.root.findByType(TextInput);
+const searchInput = () =>
+  renderer.root
+    .findAllByType(TextInput)
+    .find((input) => input.props.accessibilityLabel === 'Search coordinates')!;
 const addButton = () => renderer.root.findAllByProps({ accessibilityLabel: 'Add pin here' })[0];
 
 async function search(value: string) {
@@ -232,11 +268,80 @@ test('reapplies the searched center after switching to downloaded Streets', asyn
 
 test('opening an existing pin on the map replaces the earlier search target, including zero', async () => {
   await search('12.83, 103.39');
-  await act(async () => renderer.update(<Map initialCoords={{ lat: 0, lng: 103.39 }} />));
+  await act(async () =>
+    renderer.update(<Map pinFocus={{ coordinates: { lat: 0, lng: 103.39 }, requestId: 'pin-a' }} />)
+  );
   expect(mockSetCamera).toHaveBeenLastCalledWith(
     expect.objectContaining({ centerCoordinate: [103.39, 0] })
   );
   expect(addButton()).toBeUndefined();
+});
+
+function TestTabs() {
+  return (
+    <Tabs
+      screenOptions={{ headerShown: false }}
+      tabBar={({ navigation, state }) => (
+        <>
+          {state.routes.map(({ key, name, params }) => (
+            <TouchableOpacity
+              key={key}
+              testID={`tab-${name}`}
+              onPress={() => navigation.navigate(name, params)}
+            />
+          ))}
+        </>
+      )}
+    />
+  );
+}
+
+test('Open Map recenters on each pin request while switching tabs preserves the map position', async () => {
+  jest
+    .mocked(useIsFocused)
+    .mockImplementation(jest.requireActual('@react-navigation/native').useIsFocused);
+  const context = inMemoryContext({
+    '(tabs)/_layout': TestTabs,
+    '(tabs)/index': PinsScreen,
+    '(tabs)/map': MapScreen,
+  });
+  await act(async () => {
+    renderer.update(<ExpoRoot context={context} location={new URL('sotheaassets:///')} />);
+  });
+  const press = (testID: string) =>
+    act(async () => renderer.root.findAllByProps({ testID })[0].props.onPress());
+
+  try {
+    await press('open-map-a');
+    expect(mockSetCamera).toHaveBeenLastCalledWith(
+      expect.objectContaining({ centerCoordinate: [103.3, 12.8] })
+    );
+    await search('12.83, 103.39');
+    expect(mockSetCamera).toHaveBeenLastCalledWith(
+      expect.objectContaining({ centerCoordinate: [103.39, 12.83] })
+    );
+
+    await press('tab-index');
+    mockSetCamera.mockClear();
+    await press('tab-map');
+    expect(mockSetCamera).not.toHaveBeenCalled();
+
+    await press('tab-index');
+    await press('open-map-a');
+    expect(mockSetCamera).toHaveBeenCalledTimes(1);
+    expect(mockSetCamera).toHaveBeenLastCalledWith(
+      expect.objectContaining({ centerCoordinate: [103.3, 12.8] })
+    );
+    await press('tab-index');
+    mockSetCamera.mockClear();
+    await press('open-map-b');
+    expect(mockSetCamera).toHaveBeenCalledTimes(1);
+    expect(mockSetCamera).toHaveBeenLastCalledWith(
+      expect.objectContaining({ centerCoordinate: [103.5, 12.9] })
+    );
+  } finally {
+    await press('tab-index');
+  }
 });
 
 test('long pressing on a zero coordinate still opens the create pin form', async () => {
