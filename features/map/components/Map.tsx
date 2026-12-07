@@ -37,6 +37,12 @@ type MapProps = {
   pinFocus?: { coordinates: Coordinates; requestId: string };
 };
 
+type CameraTarget = {
+  coordinates: Coordinates;
+  zoomLevel: number;
+  animationDuration?: number;
+};
+
 // RNMapbox passes this payload at runtime even though its callback type has no arguments.
 type MapLoadError = { error?: string; tileId?: string };
 type MapIssue = 'unavailable' | 'limited';
@@ -70,7 +76,7 @@ export default function Map({ pinFocus }: MapProps = {}) {
   const [searchInput, setSearchInput] = useState('');
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchResult, setSearchResult] = useState<Coordinates | null>(null);
-  const [cameraTarget, setCameraTarget] = useState({
+  const [cameraTarget, setCameraTarget] = useState<CameraTarget>({
     coordinates: DEFAULT_COORDS,
     zoomLevel: DEFAULT_ZOOM,
   });
@@ -88,14 +94,21 @@ export default function Map({ pinFocus }: MapProps = {}) {
     setSearchInput('');
     setSearchError(null);
     setSearchResult(null);
-    setCameraTarget({ coordinates: pinFocus.coordinates, zoomLevel: PIN_ZOOM });
+    // A flight animation can be lost while iOS reattaches the Map tab.
+    setCameraTarget({
+      coordinates: pinFocus.coordinates,
+      zoomLevel: PIN_ZOOM,
+      animationDuration: 0,
+    });
   }, [pinFocus, screenIsFocused]);
 
   const moveToTarget = useCallback(() => {
+    const { coordinates, zoomLevel, animationDuration = 600 } = cameraTarget;
     cameraRef.current?.setCamera({
-      centerCoordinate: [cameraTarget.coordinates.lng, cameraTarget.coordinates.lat],
-      zoomLevel: cameraTarget.zoomLevel,
-      animationDuration: 600,
+      centerCoordinate: [coordinates.lng, coordinates.lat],
+      zoomLevel,
+      animationMode: animationDuration === 0 ? 'moveTo' : undefined,
+      animationDuration,
     });
   }, [cameraTarget]);
 

@@ -318,7 +318,7 @@ test('Open Map recenters on each pin request while switching tabs preserves the 
     );
     await search('12.83, 103.39');
     expect(mockSetCamera).toHaveBeenLastCalledWith(
-      expect.objectContaining({ centerCoordinate: [103.39, 12.83] })
+      expect.objectContaining({ centerCoordinate: [103.39, 12.83], animationDuration: 600 })
     );
 
     await press('tab-index');
@@ -337,7 +337,11 @@ test('Open Map recenters on each pin request while switching tabs preserves the 
     await press('open-map-b');
     expect(mockSetCamera).toHaveBeenCalledTimes(1);
     expect(mockSetCamera).toHaveBeenLastCalledWith(
-      expect.objectContaining({ centerCoordinate: [103.5, 12.9] })
+      expect.objectContaining({
+        centerCoordinate: [103.5, 12.9],
+        animationMode: 'moveTo',
+        animationDuration: 0,
+      })
     );
   } finally {
     await press('tab-index');
